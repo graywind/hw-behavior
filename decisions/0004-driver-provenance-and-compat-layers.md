@@ -43,7 +43,9 @@ layers, so a new driver does not start by discovering the licence boundary.
 
 - FreeBSD, NetBSD and OpenBSD are the first choice where they cover the
   hardware. Examples already in the tree: FreeBSD 12.0 `ure` (BSD-2) and the
-  RK3399 Type-C PHY sequence from NetBSD `rk_tcphy.c` (BSD-2).
+  RK3399 Type-C PHY sequence from NetBSD `rk_tcphy.c` (BSD-2). The `ure` port
+  is a provenance/import example; it is not the dock's data path
+  ([`0005`](0005-usb-storage-and-networking.md)).
 - A BSD driver is still adapted to Haiku's driver model. It is not dropped in
   unchanged unless a compat layer covers its API.
 - Linux drivers are the reference for behaviour when no BSD driver exists.
@@ -100,9 +102,9 @@ it came from and whether it may be redistributed.
 
 | Import or layer | Licence | Where | Evidence |
 |---|---|---|---|
-| FreeBSD 12.0 `ure` | BSD-2 | `Source/src/add-ons/kernel/drivers/network/ether/ure/` | builds into the image; dock Ethernet enumerates in the working orientation |
+| FreeBSD 12.0 `ure` | BSD-2 | `Source/src/add-ons/kernel/drivers/network/ether/ure/` | builds and binds the vendor-specific interface; not the dock's CDC-ECM data path and not shipped in the current image |
 | RK3399 Type-C PHY | BSD-2 (NetBSD) | `Source/src/add-ons/kernel/busses/usb/usb_rk3399_tcphy.h` | USB3 SuperSpeed comes up on hardware |
-| FreeBSD network/MII/USB network compat | BSD-2/BSD-3/ISC mix | `Source/src/libs/compat/freebsd_network/` | `ure` builds and binds |
+| FreeBSD network/MII/USB network compat | BSD-2/BSD-3/ISC mix | `Source/src/libs/compat/freebsd_network/` | `ure` builds and binds its vendor interface; dock Ethernet is `usb_ecm` |
 | FreeBSD WLAN compat | BSD-2/BSD-3/ISC mix | `Source/src/libs/compat/freebsd_wlan/` | inherited network drivers build |
 | OpenBSD network/WLAN compat | ISC/BSD mix | `Source/src/libs/compat/openbsd_network/`, `openbsd_wlan/` | inherited network drivers build |
 | `brcmfmac` | ISC notices retained | `Source/src/add-ons/kernel/drivers/network/wlan/brcmfmac/` | builds for its Raspberry Pi/BCM2711 target; not a Pinebook driver |

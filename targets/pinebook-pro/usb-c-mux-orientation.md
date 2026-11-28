@@ -164,8 +164,9 @@ the switch exists. The USB2 half of the dock is not.
    for a new driver.
 
 For RenkuOS the minimum is option 1: the dock's Ethernet and any USB3 device
-must work in either plug orientation before the `ure` driver can be relied on.
-The DP work in `usb-c-dp-altmode.md` then builds on the same switch.
+must work in either plug orientation. The dock's network function is carried
+by `usb_ecm`, so the constraint is the SuperSpeed link, not `ure`. The DP work
+in `usb-c-dp-altmode.md` then builds on the same switch.
 
 ## Test plan
 

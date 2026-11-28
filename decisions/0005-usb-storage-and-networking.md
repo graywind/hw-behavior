@@ -94,10 +94,14 @@ constrained by missing Type-C or SDIO support.
 
 ### 4. The dock's Ethernet and SD reader use existing drivers; Wi-Fi does not
 
-- **Ethernet.** `ure` is a verbatim FreeBSD 12.0 RTL8152/RTL8153 import
-  (BSD-2), with the minimal compat-layer adaptations and an image entry. It
-  binds the dock's `0bda:8153` when the SuperSpeed hub enumerates. The dock's
-  Ethernet only works in the Type-C orientation in which USB3 trains.
+- **Ethernet.** The dock's RTL8153B exposes its network function as CDC-ECM;
+  the inherited **`usb_ecm`** driver carries it. The FreeBSD 12.0 `ure` import
+  (BSD-2) binds only the vendor-specific interface: it attaches and links at
+  1 Gbps, but its DHCP DISCOVERs are never answered, even with `usb_ecm`
+  removed. `ure` is therefore not the dock's data path and is not shipped in
+  the current image; it stays in the tree for vendor-only RTL8152/RTL8153
+  dongles. The rebuilt test image `51a0ca22…` restores `usb_ecm` and removes
+  `ure` from the minimum image.
 - **SD reader.** The dock's Genesys reader is a USB2 bulk-only SCSI device. The
   inherited `usb_disk` driver matches it; no new driver is needed. It works in
   either plug orientation.
@@ -119,7 +123,8 @@ constrained by missing Type-C or SDIO support.
 | FDT xHCI/EHCI/OHCI attach | `Source/src/add-ons/kernel/busses/usb/`, `c1bcc0164e`, `009bad6f7a` | USB keyboard/touchpad and USB storage on the Pinebook |
 | DWC3 host setup and VBUS/PHY bring-up | `usb_fdt.h`, `7fed8dba0b`, `21ee7325c0` | both ports powered; dock hub tree enumerates |
 | Type-C PHY USB3 | `usb_rk3399_tcphy.h`, `f958733660` … `bc6455b308` | SuperSpeed hub and RTL8153 enumerate in the working orientation |
-| `ure` Ethernet | `Source/src/add-ons/kernel/drivers/network/ether/ure/`, `34b8644048`, `40db5d0005`, `28e66dcf8f`, `c9f1047f3b` | dock Ethernet links 1000/full in the working orientation |
+| Dock Ethernet | inherited `usb_ecm` | RTL8153B CDC-ECM function; links at 1 Gbps; image `51a0ca22…` (2026-11-28) ships `usb_ecm` |
+| `ure` vendor interface | `Source/src/add-ons/kernel/drivers/network/ether/ure/`, `34b8644048`, `40db5d0005`, `28e66dcf8f`, `c9f1047f3b` | builds and binds the vendor-specific interface; not the dock's data path; not shipped |
 | Dock SD reader | inherited `usb_disk` | reader enumerates; its card's GPT was read on the clean boot; sustained copy is still under test |
 | MMC bring-up | `Source/src/add-ons/kernel/busses/mmc/designware/`, `2a48f8dc86`, `30c72b360b`, `27eb095977` | SD root mounts; first clean hardware boot after the cache fixes |
 | Stall diagnostics | `20b6367bf4`, `bedc53162f`, `8c44174f69` | monitor/heartbeat/watchdog threads run; stall still under diagnosis |
@@ -133,7 +138,7 @@ constrained by missing Type-C or SDIO support.
 | Drive the Type-C VBUS rail unconditionally | The FUSB302 owns the rail. Driving it makes the laptop a second source when the dock is self-powered. The default is off, with a setting for a bus-powered dock. |
 | Use a Linux or BSD MMC driver | The DesignWare MMC block is small enough to drive natively, and the RK3399's non-coherent IDMAC needs explicit cache handling. The native driver keeps that visible. |
 | Use `brcmfmac` as-is for the Pinebook | It is tied to ACPI `BCM2847`, Pi firmware and the Arasan controller. The protocol core is reusable; the transport is not. |
-| Add a second USB Ethernet driver for the dock | `ure` already covers the RTL8153 and is a clean BSD-2 import. |
+| Use `ure` for the dock | It binds only the vendor-specific interface; the dock's network function is CDC-ECM, and `ure`'s DHCP DISCOVERs never get a reply. `usb_ecm` is the correct driver. Keep `ure` only for vendor-only RTL8152/RTL8153 dongles. |
 
 ## Consequences and risks
 
@@ -145,7 +150,8 @@ constrained by missing Type-C or SDIO support.
   monitor/watchdog instrumentation is still in the tree and must be removed
   once the cause is known.
 - **No Wi-Fi.** The board's only built-in network is unavailable. Dock Ethernet
-  is the working network path. The SDIO work is a separate project.
+  through `usb_ecm` is the working network path. The SDIO work is a separate
+  project.
 - **Bring-up debt.** USB and Type-C power/clock/PHY code lives in the USB
   drivers. It must move into proper drivers before it becomes permanent.
 - **Non-coherent DMA.** Every new DMA-capable driver on this SoC must handle
@@ -161,8 +167,9 @@ constrained by missing Type-C or SDIO support.
 - **Type-C:** test both plug orientations. USB2 and the SD reader must work in
   both; USB3/Ethernet is expected only in the working orientation until a mux
   exists.
-- **Ethernet:** `ure` binds `0bda:8153`; link at 1000/full; sustained transfer
-  and SSH session.
+- **Ethernet:** `usb_ecm` binds the dock's CDC-ECM function; link at 1 Gbps;
+  sustained transfer and SSH session. Confirm `ure` is absent from the image
+  and that the vendor interface is not claimed as the network interface.
 - **SD reader:** enumerate, read a card, copy a file, and check both
   orientations.
 - **Storage:** boot from SD, mount BFS, run a package operation and a
@@ -190,3 +197,5 @@ constrained by missing Type-C or SDIO support.
    optional driver package?
 6. What is the release criterion for removing the USB/MMC bring-up logging and
    the on-screen debug output?
+7. Should `ure` remain in the tree and build for vendor-only RTL8152/RTL8153
+   dongles, or be removed until one is actually tested?

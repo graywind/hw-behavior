@@ -6,7 +6,8 @@ Scope: RenkuOS as a whole: Source, RenkuOSPorts, PlanAndGovernance and
 RenkuRemoteDesktop
 Snapshot: Source `testing/pinebook` `8c44174f69`; RenkuOSPorts `main`
 `734919b0f`; PlanAndGovernance `main` `561165b`; RenkuRemoteDesktop `main`
-`7b71704`. Uncommitted local changes are excluded.
+`7b71704`. Current test image `51a0ca22…` (2026-11-28), with `usb_ecm` shipped
+and `ure` not shipped. Uncommitted local changes are excluded.
 
 ## Purpose
 
@@ -66,9 +67,9 @@ State meanings:
 | Boot images and test image | implemented | arm64 EFI/MMC image with U-Boot script; nightly image build and QEMU boot check; on-screen debug output and boot watchdog for bring-up | D5, D6; [`0007`](0007-build-package-and-release.md) |
 | Device model and FDT/ACPI | implemented | device_manager; FDT bus manager with address/size cells and multiple `compatible` strings; ACPI on x86; FDT nodes reach USB and MMC drivers | [`0003`](0003-platform-boot-and-device-model.md) |
 | USB host and input | implemented, partial | FDT attach for xHCI/EHCI/OHCI; DWC3 host setup; RK3399 USB2 PHY and VBUS bring-up; USB HID keyboard/touchpad work; Type-C USB3 works, currently only in one plug orientation | [`0005`](0005-usb-storage-and-networking.md) |
-| Type-C, dock Ethernet and SD reader | implemented, partial | Type-C PHY USB3 bring-up; FreeBSD `ure` RTL8153 Ethernet; dock SD reader through `usb_disk`; no Type-C role/mux or DP alt mode | [`0005`](0005-usb-storage-and-networking.md) |
+| Type-C, dock Ethernet and SD reader | implemented, partial | Type-C PHY USB3 bring-up; dock Ethernet through inherited `usb_ecm` (RTL8153B CDC-ECM); `ure` is the vendor interface, present but not shipped; dock SD reader through `usb_disk`; no Type-C role/mux or DP alt mode | [`0005`](0005-usb-storage-and-networking.md) |
 | Storage | partial | `designware_mmc` for Rockchip; SD root mounted; IDMAC cache fixes; current boot/package-processing stall under diagnosis | [`0005`](0005-usb-storage-and-networking.md) |
-| Networking | partial | FreeBSD/OpenBSD network and WLAN compat layers; `ure` dock Ethernet; inherited `usb_ecm`/`usb_rndis`; no AP6256 Wi-Fi driver | [`0005`](0005-usb-storage-and-networking.md) |
+| Networking | partial | FreeBSD/OpenBSD network and WLAN compat layers; dock Ethernet through `usb_ecm`; inherited `usb_rndis`; `ure` vendor interface not shipped; no AP6256 Wi-Fi driver | [`0005`](0005-usb-storage-and-networking.md) |
 | Graphics, display and 2D | partial | `framebuffer` driver and accelerant; `app_server` software drawing; debug screen; no VOP/eDP mode setting, backlight, RGA2 or 2D acceleration | [`0006`](0006-graphics-audio-and-media.md), [`0001`](0001-accelerant-model-and-hardware-3d.md) |
 | 3D | not implemented | libglvnd `BGLView` over Mesa's Haiku EGL platform; llvmpipe/lavapipe only; no hardware Gallium driver or Mali kernel driver | [`0001`](0001-accelerant-model-and-hardware-3d.md), [`0008`](0008-gpu-kernel-interface.md) (draft) |
 | Audio and media | inherited, partial | Haiku `multi_audio`/media kit and inherited HDA/USB audio; dock USB audio works; no ES8316/I2S driver, no VPU/VDEC decode driver | [`0006`](0006-graphics-audio-and-media.md) |
