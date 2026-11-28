@@ -1,0 +1,131 @@
+# Hardware behaviour specifications
+
+Clean-room reference material for RenkuOS hardware support. This repository holds
+**behaviour documents only** — no source code, no headers, no copied comments.
+
+The reason it exists: the useful references for this hardware (Linux drivers, and the parts of
+the BSD stacks that are imported Linux DRM) are GPL-2.0, which RenkuOS cannot link into the
+kernel under D3. Reading them for facts is fine; carrying their code or comments across is
+not. A separate session writes the behaviour documents from datasheets, the running system
+and licence-clean sources; the implementing session works only from those documents.
+
+Process rules: see [REQUIREMENTS.md](REQUIREMENTS.md). Document shape: [TEMPLATE.md](TEMPLATE.md).
+
+## Documents needed
+
+Documents live under `targets/pinebook-pro/`; the filenames below are relative
+to that directory. A new board gets `targets/<name>/` and its own section here;
+a document shared by two targets moves to `common/` when the second one needs
+it.
+
+Priority order is the order the Pinebook Pro needs them, and roughly the order in which the
+driver work has already been done or attempted. "Existing work" points at RenkuOS branches so
+the document can describe the same hardware without reproducing those branches' code.
+
+### 1. RK3399 USB (in progress on hardware)
+
+- `usb-dwc3-host.md` — DWC3 wrapper: mode selection, PHY suspend bits, what a host-mode
+  bring-up has to set, when it is safe to reset the xHCI block. Existing work:
+  `pinebook/arm64-fdt-usb`.
+- `usb-rk3399-phy.md` — the two USB2 PHYs: OTG and host port halves, suspend/enable bits,
+  what must be powered before a port reports a connection.
+- `usb-rk3399-power.md` — the three VBUS regulators and their GPIOs, power-on delays,
+  active levels, and the order relative to PHY and controller init.
+- `usb-ehci-ohci-fdt.md` — what a PCI-designed EHCI/OHCI driver needs in order to run from a
+  device-tree node (register window, IRQ, what of the PCI-only behaviour is mandatory).
+- `usb-c-dock.md` — the official USB-C dock as the host sees it: the Type-C
+  role/alt-mode path, the USB hub tree, RTL8153 Ethernet, USB audio, the SD
+  reader, and why the dock's HDMI/VGA are blocked (CDN DP node disabled, no
+  alt mode).
+- `usb-c-dp-altmode.md` — the DisplayPort alternate-mode path in depth: the
+  connector/PHY/CDN-DP wiring, host stack inventory, the collected PD and
+  Billboard data, the 5.7-to-5.8 history, the support landscape (Armbian,
+  megi, upstream), and what a future driver must reproduce.
+- `usb-c-mux-orientation.md` — the Type-C orientation switch and alt-mode mux:
+  what the host lacks, the interfaces and device-tree wiring, the impact on
+  USB3, USB2, PD, DP and resume, and the minimal USB3-only fix.
+- `usb-c-phy-rk3399.md` — the Type-C PHY's CRU clocks and resets, its PMA/CMN
+  registers, the GRF port registers, the bring-up order and the observed
+  working state the RenkuOS driver should diff against.
+
+### 2. RK3399 storage (blocked, being debugged)
+
+- `mmc-dw-mshc-rk3399.md` — the controller as this board uses it: clock model (the `ciu`
+  relationship to the bus clock), IDMAC descriptor rules and limits, bus-width handling,
+  reset and init sequences, and the observed CMD18 timeout behaviour. This is the current
+  blocker; the document should record *what the hardware requires*, not what any driver does.
+- `mmc-dw-mshc-signals.md` — optional: card detect and write-protect wiring on this board.
+
+### 3. RK3399 SDIO / Wi-Fi
+
+- `sdio-host-dw-mshc.md` — SDIO command set as the controller implements it (CMD5, CMD3,
+  CMD7, CMD52, CMD53), function enable, CIS reading, interrupt routing, 4-bit and 1.8 V
+  switching, and what is different from plain SD memory cards.
+- `wifi-ap6256.md` — the AP6256 module as it appears on this board: power sequencing, reset
+  GPIO, 32 kHz clock, SDIO IDs, firmware/NVRAM file names, and the bring-up order.
+- `wifi-brcmfmac-transport.md` — protocol facts the WLAN driver needs: firmware download
+  framing, mailbox/credit handling, interrupt acknowledgement, and what "up" looks like.
+
+### 4. RK3399 display
+
+- `vop-rk3399.md` — scanout, plane/window setup, output routing to eDP, mode timing from the
+  panel node, and the safe handover from the firmware framebuffer.
+- `edp-rk3399.md` — link training, lane configuration, backlight PWM ownership.
+- `rga-rk3399.md` — the RGA2 2D engine: formats, scaling, rotation, BitBLT,
+  alpha/ROP, command mode, internal MMU, and its use for 2D acceleration and
+  video conversion.
+- `cru-clocks.md` — the clock tree entries display, MMC and USB need: which gates exist, what
+  drives what, and which are left running by the firmware.
+
+### 5. Board plumbing
+
+- `gpio-rk3399.md` — bank layout, data/direction registers, mux requirements for the pins this
+  board uses as regulators.
+- `pmic-rk808.md` — rails, I2C register map, sequencing the board needs at boot.
+- `battery-charger.md` — the CW2015 fuel gauge, the standalone BQ24171 charger, the DC jack,
+  the FUSB302 USB-C port, and the battery/charger/Type-C observations.
+- `thermal-power.md` — thermal zones and trip points, CPU and GPU DVFS, cpuidle, suspend and
+  wakeup sources, the RK808 RTC and the DesignWare watchdog.
+- `boot-chain.md` — what the U-Boot environment on this board provides and expects: script
+  variables visible to `boot.scr`, scan order, EFI handover, and the partition layout the
+  image relies on. (This one is mostly RenkuOS's own behaviour, not a third party's.)
+
+### 6. Audio and video decode
+
+- `audio-es8316.md` — the I2S1 + ES8316 path as this board wires it: I2S
+  register map and clocking, codec I2C sequence and register map, speaker
+  amplifier, jack detect, and the Haiku `hmulti_audio` driver model.
+- `video-decode.md` — the RK3399 VPU and VDEC blocks: capabilities, register
+  maps, stateless decode model, output formats and alignment, IOMMU and power
+  domains, and the userspace/decoder-plugin integration plan.
+
+### 7. GPU / 3D (in scope, last)
+
+This is a separate project from the display bring-up and is deliberately last: it needs a
+kernel GPU driver, a userspace GL stack and an integration decision. The clean-room rules
+still apply; the kernel reference is panfrost (GPL-2.0, facts only) and the portable half is
+Mesa (MIT), which can be ported.
+
+- `gpu-mali-t860.md` — the Mali-T860MP4 as this board integrates it: shader cores, tiler, job
+  manager, GPU MMU, clocks, power domains and the register-level facts a driver needs.
+- `mali-perfcnt-t860.md` — the T86x performance-counter block layout and the ARM Gator
+  64-slot name tables for the job manager, tiler, shader core and L2/MMU blocks.
+- `mali-midgard-isa.md` — the userspace-owned Midgard v5 VLIW bundle model, register
+  conventions, instruction classes, shader compilation flow, and the tiler polygon-list and
+  heap layout.
+- `3d-stack.md` — the integration plan: Mesa's panfrost Gallium driver (MIT) versus Haiku's
+  current `libGL`/GLES/EGL state, the kernel-driver interface, and why `app_server` (a 2D
+  compositor) does not benefit without a separate GL path. The targets are applications that
+  need 3D acceleration: games, WebGL, 3D apps and the GPU side of video playback. Hardware
+  video decode is a separate VPU/VDEC project, not this driver.
+
+## How a document moves to done
+
+1. Written from permitted sources only (see REQUIREMENTS).
+2. Reviewed by a second session that checks for copied expression.
+3. Listed in the "Sources consulted" section with licences.
+4. Referenced from the implementing commit by document name only.
+
+## Out of scope
+
+- Anything already written from scratch for RenkuOS without a GPL reference.
