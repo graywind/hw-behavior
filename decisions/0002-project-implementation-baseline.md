@@ -6,8 +6,8 @@ Scope: RenkuOS as a whole: Source, RenkuOSPorts, PlanAndGovernance and
 RenkuRemoteDesktop
 Snapshot: Source `testing/pinebook` `8c44174f69`; RenkuOSPorts `main`
 `734919b0f`; PlanAndGovernance `main` `561165b`; RenkuRemoteDesktop `main`
-`7b71704`. Current test image `51a0ca22…` (2026-11-28), with `usb_ecm` shipped
-and `ure` not shipped. Uncommitted local changes are excluded.
+`7b71704`. The current image ships `usb_ecm` and not `ure`. Uncommitted local
+changes are excluded.
 
 ## Purpose
 

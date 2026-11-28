@@ -100,8 +100,8 @@ constrained by missing Type-C or SDIO support.
   1 Gbps, but its DHCP DISCOVERs are never answered, even with `usb_ecm`
   removed. `ure` is therefore not the dock's data path and is not shipped in
   the current image; it stays in the tree for vendor-only RTL8152/RTL8153
-  dongles. The rebuilt test image `51a0ca22…` restores `usb_ecm` and removes
-  `ure` from the minimum image.
+  dongles. The current image restores `usb_ecm` and removes `ure` from the
+  minimum image.
 - **SD reader.** The dock's Genesys reader is a USB2 bulk-only SCSI device. The
   inherited `usb_disk` driver matches it; no new driver is needed. It works in
   either plug orientation.
@@ -123,7 +123,7 @@ constrained by missing Type-C or SDIO support.
 | FDT xHCI/EHCI/OHCI attach | `Source/src/add-ons/kernel/busses/usb/`, `c1bcc0164e`, `009bad6f7a` | USB keyboard/touchpad and USB storage on the Pinebook |
 | DWC3 host setup and VBUS/PHY bring-up | `usb_fdt.h`, `7fed8dba0b`, `21ee7325c0` | both ports powered; dock hub tree enumerates |
 | Type-C PHY USB3 | `usb_rk3399_tcphy.h`, `f958733660` … `bc6455b308` | SuperSpeed hub and RTL8153 enumerate in the working orientation |
-| Dock Ethernet | inherited `usb_ecm` | RTL8153B CDC-ECM function; links at 1 Gbps; image `51a0ca22…` (2026-11-28) ships `usb_ecm` |
+| Dock Ethernet | inherited `usb_ecm` | RTL8153B CDC-ECM function; links at 1 Gbps; the current image ships `usb_ecm` |
 | `ure` vendor interface | `Source/src/add-ons/kernel/drivers/network/ether/ure/`, `34b8644048`, `40db5d0005`, `28e66dcf8f`, `c9f1047f3b` | builds and binds the vendor-specific interface; not the dock's data path; not shipped |
 | Dock SD reader | inherited `usb_disk` | reader enumerates; its card's GPT was read on the clean boot; sustained copy is still under test |
 | MMC bring-up | `Source/src/add-ons/kernel/busses/mmc/designware/`, `2a48f8dc86`, `30c72b360b`, `27eb095977` | SD root mounts; first clean hardware boot after the cache fixes |
