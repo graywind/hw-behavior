@@ -1,4 +1,4 @@
-# Hardware behaviour specifications
+# Hardware behaviour specifications and decisions
 
 Clean-room reference material for RenkuOS hardware support. This repository holds
 **behaviour documents and architecture decision records only** — no source code, no
@@ -19,12 +19,26 @@ Process rules: see [REQUIREMENTS.md](REQUIREMENTS.md). Document shape: [TEMPLATE
 Decisions live in `decisions/`; they are not hardware specifications and do not
 replace the target documents. They record how RenkuOS should use the hardware
 facts, with the current RenkuOS tree as the authority and the BeOS heritage
-described separately.
+described separately. The touchstone is
+[`0002`](decisions/0002-project-implementation-baseline.md), which records what
+exists across the project and where new work belongs.
 
 - `decisions/0001-accelerant-model-and-hardware-3d.md` — keep the accelerant
   model as the display and 2D authority; add hardware 3D as a separate native
   GPU driver reached through Mesa's Haiku EGL platform and a `pan_kmod`
   backend, not through accelerant hooks or DRM/KMS. Status: proposed.
+- `decisions/0002-project-implementation-baseline.md` — the project-wide status
+  matrix and rules for new implementation work. Status: accepted.
+- `decisions/0003-platform-boot-and-device-model.md` — EFI/U-Boot, FDT/ACPI,
+  device manager and the ARM64 platform path. Status: accepted.
+- `decisions/0004-driver-provenance-and-compat-layers.md` — D3, imports,
+  provenance and the FreeBSD/OpenBSD compat layers. Status: accepted.
+- `decisions/0005-usb-storage-and-networking.md` — USB/Type-C, dock devices,
+  DesignWare MMC and network status. Status: accepted.
+- `decisions/0006-graphics-audio-and-media.md` — framebuffer/accelerant,
+  VOP/eDP/RGA, audio and media frameworks. Status: accepted.
+- `decisions/0007-build-package-and-release.md` — RenkuOSPorts, images, CI,
+  package bootstrap and release boundaries. Status: accepted.
 
 ## Documents needed
 

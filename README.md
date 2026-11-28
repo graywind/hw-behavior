@@ -1,4 +1,4 @@
-# RenkuOS hardware behaviour specifications
+# RenkuOS hardware behaviour specifications and architecture decisions
 
 Clean-room behaviour documents and architecture decisions for writing RenkuOS
 drivers. The behaviour documents record what the hardware does — registers,
@@ -16,8 +16,11 @@ the OS. `REQUIREMENTS.md` is the process; `TEMPLATE.md` is the document shape.
 - `decisions/` — numbered architecture decision records. They take the current
   RenkuOS tree as their authority, distinguish heritage from what is actually
   implemented, and link the behaviour documents they depend on. Start with
-  [`decisions/0001`](decisions/0001-accelerant-model-and-hardware-3d.md), which
-  fixes the accelerant and hardware 3D boundary.
+  [`decisions/0002`](decisions/0002-project-implementation-baseline.md), the
+  project-wide implementation baseline. [`0001`](decisions/0001-accelerant-model-and-hardware-3d.md)
+  fixes the accelerant and hardware 3D boundary; 0003–0007 cover platform and
+  boot, provenance and compat layers, USB/storage/network, graphics/audio/media,
+  and build/packaging.
 
 Current targets:
 

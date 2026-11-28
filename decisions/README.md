@@ -1,14 +1,30 @@
 # Architecture decisions
 
 This directory records decisions about how RenkuOS should use the hardware
-behaviour documents in this repository. They are not hardware specifications:
-the documents under `targets/` remain the authority for register facts,
-initialisation order and test plans. A decision record explains how those
-facts are to be used, and why one integration shape was chosen over another.
+behaviour documents in this repository and how the implemented project is put
+together. They are not hardware specifications: the documents under `targets/`
+remain the authority for register facts, initialisation order and test plans. A
+decision record explains how those facts are to be used, and why one
+integration shape was chosen over another.
+
+Project governance decisions D1–D6 live in
+[PlanAndGovernance/DECISIONS.md](https://github.com/RenkuOS/PlanAndGovernance/blob/main/DECISIONS.md).
+They remain authoritative for policy. These records cite the D-numbers and do
+not restate or override them.
+
+The touchstone is [0002 — Project implementation baseline](0002-project-implementation-baseline.md):
+read it before starting new implementation work, then the target document for
+the subsystem, then the code.
 
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-accelerant-model-and-hardware-3d.md) | Accelerant model and the hardware 3D boundary | proposed |
+| [0002](0002-project-implementation-baseline.md) | Project implementation baseline | accepted |
+| [0003](0003-platform-boot-and-device-model.md) | Platform, boot and device model | accepted |
+| [0004](0004-driver-provenance-and-compat-layers.md) | Driver provenance and compatibility layers | accepted |
+| [0005](0005-usb-storage-and-networking.md) | USB, storage and networking bring-up | accepted |
+| [0006](0006-graphics-audio-and-media.md) | Graphics, audio and media baseline | accepted |
+| [0007](0007-build-package-and-release.md) | Build, package and release | accepted |
 
 ## Rules
 
@@ -25,3 +41,5 @@ facts are to be used, and why one integration shape was chosen over another.
 - Link the behaviour documents the decision depends on. If a decision needs a
   hardware fact that is not documented, add it to the relevant target document
   first rather than inventing it here.
+- Update [0002](0002-project-implementation-baseline.md) when a subsystem
+  changes state: implemented, partial, blocked or not implemented.

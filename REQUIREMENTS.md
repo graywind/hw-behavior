@@ -107,6 +107,9 @@ explains the integration shape and why the alternatives were rejected.
 - Number records `NNNN-short-title.md`, one decision per file, with status
   `proposed`, `accepted`, `superseded` or `rejected`. `decisions/README.md` is
   the index and the format guide.
+- `decisions/0002-project-implementation-baseline.md` is the project status
+  snapshot and the starting point for new implementation work. Update it when
+  a subsystem changes state.
 - Take the current RenkuOS tree as the authority. Describe what the tree
   implements first; describe BeOS or other heritage separately and say plainly
   when a heritage feature is not implemented.
