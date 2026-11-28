@@ -20,8 +20,9 @@ the OS. `REQUIREMENTS.md` is the process; `TEMPLATE.md` is the document shape.
   project-wide implementation baseline. [`0001`](decisions/0001-accelerant-model-and-hardware-3d.md)
   fixes the accelerant and hardware 3D boundary; 0003–0007 cover platform and
   boot, provenance and compat layers, USB/storage/network, graphics/audio/media,
-  and build/packaging. [`0008`](decisions/0008-gpu-kernel-interface.md) is the
-  experimental GPU kernel interface; its implementation gates are in
+  and build/packaging. [`0008`](decisions/0008-gpu-kernel-interface.md) is a
+  draft, unratified GPU kernel interface — not project direction — and its
+  implementation gates are in
   [`gpu-bring-up-checklist.md`](targets/pinebook-pro/gpu-bring-up-checklist.md).
 
 Current targets:

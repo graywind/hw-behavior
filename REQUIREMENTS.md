@@ -105,8 +105,9 @@ decision record is not a hardware specification and does not replace one; it
 explains the integration shape and why the alternatives were rejected.
 
 - Number records `NNNN-short-title.md`, one decision per file, with status
-  `proposed`, `accepted`, `superseded` or `rejected`. `decisions/README.md` is
-  the index and the format guide.
+  `draft`, `proposed`, `accepted`, `superseded` or `rejected`. A draft is a
+  working proposal with no project authority; only `accepted` records are
+  project direction. `decisions/README.md` is the index and the format guide.
 - `decisions/0002-project-implementation-baseline.md` is the project status
   snapshot and the starting point for new implementation work. Update it when
   a subsystem changes state.

@@ -41,8 +41,8 @@ exists across the project and where new work belongs.
   package bootstrap and release boundaries. Status: accepted.
 - `decisions/0008-gpu-kernel-interface.md` — the experimental v0 GPU kernel
   interface, its `pan_kmod` mapping, validation rules and evolution rules.
-  Status: proposed. Its implementation gates are in
-  `targets/pinebook-pro/gpu-bring-up-checklist.md`.
+  Status: **draft — not ratified, not a project-leadership decision.** Its
+  implementation gates are in `targets/pinebook-pro/gpu-bring-up-checklist.md`.
 
 ## Documents needed
 

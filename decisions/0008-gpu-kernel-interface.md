@@ -1,6 +1,6 @@
-# 0008 — GPU kernel interface v0
+# 0008 — GPU kernel interface v0 (draft)
 
-Status: proposed
+Status: draft — not ratified, and not a project-leadership decision
 Date: 2026-11-28
 Scope: the native RenkuOS Mali-T860 kernel interface consumed by Mesa's
 panfrost driver; first implementation is a pathfinder, not a stable platform
@@ -11,14 +11,30 @@ Related: [`0001`](0001-accelerant-model-and-hardware-3d.md),
 [`gpu-mali-t860.md`](../targets/pinebook-pro/gpu-mali-t860.md),
 [`gpu-bring-up-checklist.md`](../targets/pinebook-pro/gpu-bring-up-checklist.md)
 
+## Status and authority
+
+This is a **working draft** prepared in the hardware-behaviour research effort
+for review by the RenkuOS GPU and OS maintainers. It is not an official
+RenkuOS project decision. It has not been approved by project leadership and
+does not bind maintainers, contributors or downstream users.
+
+Do not cite this record as an approved kernel ABI, a frozen interface, or
+project direction. The authoritative project decisions remain D1–D6 in
+[`PlanAndGovernance/DECISIONS.md`](https://github.com/RenkuOS/PlanAndGovernance/blob/main/DECISIONS.md);
+this record is input to that process, not a substitute for it.
+
+The record also assumes the proposed direction in ADR 0001, which is likewise
+not a ratified project decision. If leadership or the GPU maintainers choose a
+different direction, this draft is rewritten or rejected.
+
 ## Context
 
 The GPU implementation layer is greenfield. The hardware contract is not:
 `gpu-mali-t860.md` records the identity and feature registers, job slots, job
 descriptor and chain rules, MMU and page-table format, faults, interrupts,
 power, clocks, reset, cache behaviour and the observed working state. The
-architecture is fixed by ADR 0001: a native Mali driver, Mesa panfrost, a Haiku
-`pan_kmod` backend, and no DRM/KMS.
+current draft direction in ADR 0001 is a native Mali driver, Mesa panfrost, a
+Haiku `pan_kmod` backend, and no DRM/KMS.
 
 What does not exist is the contract between the kernel driver and Mesa. The
 first driver will discover software-interface friction: object lifetimes,

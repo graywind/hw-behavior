@@ -25,12 +25,24 @@ the subsystem, then the code.
 | [0005](0005-usb-storage-and-networking.md) | USB, storage and networking bring-up | accepted |
 | [0006](0006-graphics-audio-and-media.md) | Graphics, audio and media baseline | accepted |
 | [0007](0007-build-package-and-release.md) | Build, package and release | accepted |
-| [0008](0008-gpu-kernel-interface.md) | GPU kernel interface v0 | proposed |
+| [0008](0008-gpu-kernel-interface.md) | GPU kernel interface v0 | **draft — not ratified** |
+
+## Drafts and authority
+
+`accepted` records are project direction. `draft` and `proposed` records are
+not. A draft is a working proposal prepared for review; it carries no project
+authority, binds no maintainer or contributor, and must not be cited as an
+approved ABI or policy. The project's authoritative decisions remain D1–D6 in
+[PlanAndGovernance/DECISIONS.md](https://github.com/RenkuOS/PlanAndGovernance/blob/main/DECISIONS.md).
+
+ADR 0008 is a draft prepared by the hardware-behaviour research effort for the
+RenkuOS GPU/OS maintainers. It is not a leadership decision.
 
 ## Rules
 
 - One decision per file, numbered `NNNN-short-title.md`.
-- Status is one of `proposed`, `accepted`, `superseded` or `rejected`.
+- Status is one of `draft`, `proposed`, `accepted`, `superseded` or `rejected`.
+  A draft is not a project decision; only `accepted` records are direction.
 - Take the current RenkuOS tree as the authority. Describe what the tree
   implements before describing the BeOS heritage; mark anything that exists
   only in the heritage as heritage, and do not assume it is present.

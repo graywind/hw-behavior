@@ -233,8 +233,9 @@ avoids importing even the DRM UAPI shape.
 The smallest interface that satisfies Mesa's `pan_kmod` backend and stays
 safe. This is the shape a native Haiku backend must fill. The concrete v0
 contract, validation rules and evolution rules are in
-[`decisions/0008-gpu-kernel-interface.md`](../../decisions/0008-gpu-kernel-interface.md);
-the implementation gates are in [`gpu-bring-up-checklist.md`](gpu-bring-up-checklist.md).
+[`decisions/0008-gpu-kernel-interface.md`](../../decisions/0008-gpu-kernel-interface.md)
+(a draft, not a ratified project decision); the planning gates are in
+[`gpu-bring-up-checklist.md`](gpu-bring-up-checklist.md).
 
 | Operation | Inputs | Result |
 |---|---|---|

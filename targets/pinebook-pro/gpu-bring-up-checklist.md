@@ -40,9 +40,11 @@ If a phase finds that the documented hardware behaviour is wrong, stop and
 update the target document. Do not carry a workaround in the driver without
 recording why.
 
-The first driver is a pathfinder. The interface in ADR 0008 is v0 and
-experimental; expect churn in the interface and the Mesa backend, but not in
-the hardware semantics, validation or licence boundary.
+The first driver is a pathfinder. The interface in ADR 0008 is a **draft, not
+a ratified project decision**, and the v0 interface is experimental. Expect
+churn in the interface and the Mesa backend, but not in the hardware semantics,
+validation or licence boundary. This checklist is a planning aid from the
+hardware-behaviour effort, not an approved project plan.
 
 ## Phase 0 — readiness and provenance
 
