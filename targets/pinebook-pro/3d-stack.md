@@ -25,7 +25,9 @@ Sources consulted:
   loaded. The same board's display runs on VOPL at 1920x1080.
 
 Related: `gpu-mali-t860.md`, `graphics-driver.md`, `vop-rk3399.md`,
-[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
+[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md),
+[`decisions/0008-gpu-kernel-interface.md`](../../decisions/0008-gpu-kernel-interface.md),
+[`gpu-bring-up-checklist.md`](gpu-bring-up-checklist.md).
 
 Purpose: give applications that need 3D acceleration a hardware path on
 RenkuOS. The concrete targets are 3D applications and demos, games, WebGL in a
@@ -229,7 +231,10 @@ avoids importing even the DRM UAPI shape.
 ## Kernel interface
 
 The smallest interface that satisfies Mesa's `pan_kmod` backend and stays
-safe. This is the shape a native Haiku backend must fill.
+safe. This is the shape a native Haiku backend must fill. The concrete v0
+contract, validation rules and evolution rules are in
+[`decisions/0008-gpu-kernel-interface.md`](../../decisions/0008-gpu-kernel-interface.md);
+the implementation gates are in [`gpu-bring-up-checklist.md`](gpu-bring-up-checklist.md).
 
 | Operation | Inputs | Result |
 |---|---|---|

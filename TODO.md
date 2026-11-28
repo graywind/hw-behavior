@@ -39,6 +39,10 @@ exists across the project and where new work belongs.
   VOP/eDP/RGA, audio and media frameworks. Status: accepted.
 - `decisions/0007-build-package-and-release.md` — RenkuOSPorts, images, CI,
   package bootstrap and release boundaries. Status: accepted.
+- `decisions/0008-gpu-kernel-interface.md` — the experimental v0 GPU kernel
+  interface, its `pan_kmod` mapping, validation rules and evolution rules.
+  Status: proposed. Its implementation gates are in
+  `targets/pinebook-pro/gpu-bring-up-checklist.md`.
 
 ## Documents needed
 
@@ -149,6 +153,9 @@ Mesa (MIT), which can be ported.
   architecture decision is in `decisions/0001-accelerant-model-and-hardware-3d.md`. The
   targets are applications that need 3D acceleration: games, WebGL, 3D apps and the GPU side
   of video playback. Hardware video decode is a separate VPU/VDEC project, not this driver.
+- `gpu-bring-up-checklist.md` — the phase gates from identity/power through the first job,
+  Mesa, `BGLView`, stress and handover. The interface contract is in
+  `decisions/0008-gpu-kernel-interface.md`.
 
 ## How a document moves to done
 

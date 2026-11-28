@@ -22,7 +22,9 @@ Sources consulted:
 
 Related: `cru-clocks.md`, `vop-rk3399.md`, `graphics-driver.md`, `3d-stack.md`,
 `mali-perfcnt-t860.md`, `mali-midgard-isa.md`,
-[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
+[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md),
+[`decisions/0008-gpu-kernel-interface.md`](../../decisions/0008-gpu-kernel-interface.md),
+[`gpu-bring-up-checklist.md`](gpu-bring-up-checklist.md).
 
 ## Hardware overview
 

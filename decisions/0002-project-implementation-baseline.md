@@ -70,7 +70,7 @@ State meanings:
 | Storage | partial | `designware_mmc` for Rockchip; SD root mounted; IDMAC cache fixes; current boot/package-processing stall under diagnosis | [`0005`](0005-usb-storage-and-networking.md) |
 | Networking | partial | FreeBSD/OpenBSD network and WLAN compat layers; `ure` dock Ethernet; inherited `usb_ecm`/`usb_rndis`; no AP6256 Wi-Fi driver | [`0005`](0005-usb-storage-and-networking.md) |
 | Graphics, display and 2D | partial | `framebuffer` driver and accelerant; `app_server` software drawing; debug screen; no VOP/eDP mode setting, backlight, RGA2 or 2D acceleration | [`0006`](0006-graphics-audio-and-media.md), [`0001`](0001-accelerant-model-and-hardware-3d.md) |
-| 3D | not implemented | libglvnd `BGLView` over Mesa's Haiku EGL platform; llvmpipe/lavapipe only; no hardware Gallium driver or Mali kernel driver | [`0001`](0001-accelerant-model-and-hardware-3d.md) |
+| 3D | not implemented | libglvnd `BGLView` over Mesa's Haiku EGL platform; llvmpipe/lavapipe only; no hardware Gallium driver or Mali kernel driver | [`0001`](0001-accelerant-model-and-hardware-3d.md), [`0008`](0008-gpu-kernel-interface.md) |
 | Audio and media | inherited, partial | Haiku `multi_audio`/media kit and inherited HDA/USB audio; dock USB audio works; no ES8316/I2S driver, no VPU/VDEC decode driver | [`0006`](0006-graphics-audio-and-media.md) |
 | Build and packaging | implemented, active | RenkuOSPorts is a HaikuPorts fork; arm64 native bootstrap under QEMU; nightly arm64 package repository; image workflows; toolchain images; self-hosted arm64 package runner | D2, D4, D5, D6; [`0007`](0007-build-package-and-release.md) |
 | Remote desktop | implemented, early | RenkuRemoteDesktop, MIT, RDP server with app_server screen observation, input forwarding, clipboard and preferences; separate userland project | Its README; not a core OS decision |
@@ -140,7 +140,10 @@ These are the gaps that most directly constrain new work:
   the inherited USB audio stack.
 - **Video decode and 2D.** VPU/VDEC and RGA2 have behaviour documents and no
   drivers. Neither is a prerequisite for the 3D work.
-- **3D.** Hardware Mali is not implemented; see ADR 0001.
+- **3D.** Hardware Mali is not implemented. ADR 0001 fixes the architecture;
+  ADR 0008 defines the experimental kernel interface; the bring-up checklist
+  records the gates. The first driver is a pathfinder, not a stable platform
+  ABI.
 - **Power, thermal and PMIC.** RK808, the charger/fuel gauge and RK3399 thermal
   zones have behaviour documents but no RenkuOS drivers. Board bring-up
   currently pokes the few rails and PHY bits it needs directly.
@@ -164,4 +167,4 @@ Project repositories and documents:
   `GPL-AUDIT-2026-11-27.md`.
 - `RenkuRemoteDesktop/README.md`.
 - `TODO.md` in the RenkuOS project root, for the board bring-up log.
-- This repository's `targets/pinebook-pro/` documents and ADRs 0001, 0003–0007.
+- This repository's `targets/pinebook-pro/` documents and ADRs 0001, 0003–0008.

@@ -25,6 +25,7 @@ the subsystem, then the code.
 | [0005](0005-usb-storage-and-networking.md) | USB, storage and networking bring-up | accepted |
 | [0006](0006-graphics-audio-and-media.md) | Graphics, audio and media baseline | accepted |
 | [0007](0007-build-package-and-release.md) | Build, package and release | accepted |
+| [0008](0008-gpu-kernel-interface.md) | GPU kernel interface v0 | proposed |
 
 ## Rules
 
