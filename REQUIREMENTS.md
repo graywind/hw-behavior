@@ -1,4 +1,4 @@
-# Requirements for hardware behaviour documents
+# Requirements for hardware behaviour documents and decisions
 
 These rules exist so that RenkuOS can support hardware whose best documentation is GPL code
 without that code, or its expression, entering the tree. They are process rules, not legal
@@ -98,12 +98,34 @@ Each document ends with how to prove an implementation correct on hardware:
    one.
 4. Only then does the status become `reviewed`, and implementation may start.
 
+## Architecture decisions
+
+`decisions/` records choices about how RenkuOS should use these documents. A
+decision record is not a hardware specification and does not replace one; it
+explains the integration shape and why the alternatives were rejected.
+
+- Number records `NNNN-short-title.md`, one decision per file, with status
+  `proposed`, `accepted`, `superseded` or `rejected`. `decisions/README.md` is
+  the index and the format guide.
+- Take the current RenkuOS tree as the authority. Describe what the tree
+  implements first; describe BeOS or other heritage separately and say plainly
+  when a heritage feature is not implemented.
+- A decision may name RenkuOS, Haiku and Mesa interfaces and source files.
+  Those are MIT or BSD code and are the subject of the decision.
+- Facts taken from GPL sources are marked `[GPL]`. No GPL code, comments or
+  structure may be copied into a decision record, and a decision must not
+  depend on linking GPL code into RenkuOS.
+- Link the behaviour documents the decision depends on. A hardware fact the
+  decision needs belongs in the target document first, not in the decision.
+
 ## Repository rules
 
 - No `.c`, `.h`, `.cpp`, `.py` or other source files. Documents are Markdown.
 - No firmware blobs, no dumps of GPL files.
 - Register dumps from the running system are allowed if they are data, not code; say which
   device and when they were taken.
-- Filenames are `<subsystem>.md` or `<subsystem>-<aspect>.md` under
+- Behaviour document filenames are `<subsystem>.md` or `<subsystem>-<aspect>.md` under
   `targets/<target>/`, matching `TODO.md`. A document shared by more than one
   target may be promoted to `common/` when the second target needs it.
+  Architecture decision records are `decisions/NNNN-short-title.md` and follow
+  `decisions/README.md`.

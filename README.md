@@ -1,9 +1,10 @@
 # RenkuOS hardware behaviour specifications
 
-Clean-room behaviour documents for writing RenkuOS drivers. They record what
-the hardware does — registers, sequences, observed values, error handling and
-test plans — without reproducing driver source. `REQUIREMENTS.md` is the
-process; `TEMPLATE.md` is the document shape.
+Clean-room behaviour documents and architecture decisions for writing RenkuOS
+drivers. The behaviour documents record what the hardware does — registers,
+sequences, observed values, error handling and test plans — without
+reproducing driver source. The decision records explain how those facts fit
+the OS. `REQUIREMENTS.md` is the process; `TEMPLATE.md` is the document shape.
 
 ## Layout
 
@@ -12,6 +13,11 @@ process; `TEMPLATE.md` is the document shape.
 - `common/` — a document shared by more than one target, created only when a
   second target actually reuses one. Until then a document lives with its
   target.
+- `decisions/` — numbered architecture decision records. They take the current
+  RenkuOS tree as their authority, distinguish heritage from what is actually
+  implemented, and link the behaviour documents they depend on. Start with
+  [`decisions/0001`](decisions/0001-accelerant-model-and-hardware-3d.md), which
+  fixes the accelerant and hardware 3D boundary.
 
 Current targets:
 

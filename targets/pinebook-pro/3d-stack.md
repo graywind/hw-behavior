@@ -3,22 +3,29 @@
 Status: draft
 Board: Pinebook Pro (RK3399), Mali-T860MP4, 1920x1080 eDP panel
 Sources consulted:
-- RenkuOS/Haiku source: `docs/develop/kits/opengl/readme` (the OpenGL kit
-  and renderer add-on design), `src/tests/add-ons/opengl/fake_renderer`
-  (`BGLRenderer` interface), `src/tests/kits/opengl/egl/EGLTest.cpp` (Mesa's
-  Haiku EGL platform with a `BWindow` surface), `src/apps/glteapot`,
+- RenkuOS/Haiku source: `headers/os/add-ons/graphics/Accelerant.h`,
+  `docs/develop/kits/opengl/readme` (the historic OpenGL kit and renderer
+  add-on design), `src/tests/kits/opengl/egl/EGLTest.cpp` (Mesa's Haiku EGL
+  platform with a `BWindow` surface), `src/apps/glteapot`,
   `src/apps/haiku3d`, `src/libs/glut`, and the `framebuffer` accelerant
   interface used by `app_server`.
+- RenkuOSPorts: `sys-libs/libglvnd` (HGL `BGLView` over EGL) and
+  `sys-libs/mesa` 7.9.2, 22.0.5 and 26.3.1 recipes and patches.
 - `gpu-mali-t860.md`, `graphics-driver.md`, `vop-rk3399.md` in this repository.
-- Mesa source (MIT), especially `src/gallium/drivers/panfrost` and the
-  `panfrost` winsys. The portable renderer and the Midgard compiler.
-- Linux `drivers/gpu/drm/panfrost` and `include/uapi/drm/panfrost_drm.h`
-  (GPL-2.0). Reference for the job/MMU interface only; facts marked **[GPL]**.
+- Mesa source (MIT): `src/egl/drivers/haiku/egl_haiku.cpp`,
+  `src/gallium/frontends/hgl/`, `src/gallium/winsys/sw/hgl/`,
+  `src/panfrost/lib/kmod/pan_kmod.h`, `src/gallium/drivers/panfrost/` and
+  `src/panfrost/compiler/midgard/`. The portable renderer, the Midgard
+  compiler and the OS-facing backend abstraction.
+- Linux `drivers/gpu/drm/panfrost` is GPL-2.0 and is a reference for the
+  job/MMU behaviour only; its facts are marked **[GPL]**. The
+  `include/uapi/drm/panfrost_drm.h` header is MIT.
 - Observation: Debian 13, kernel 6.12.115, 2026-11-26: panfrost binds the
   T860, initialises the GPU and exposes a DRM render node; no firmware is
   loaded. The same board's display runs on VOPL at 1920x1080.
 
-Related: `gpu-mali-t860.md`, `graphics-driver.md`, `vop-rk3399.md`.
+Related: `gpu-mali-t860.md`, `graphics-driver.md`, `vop-rk3399.md`,
+[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
 
 Purpose: give applications that need 3D acceleration a hardware path on
 RenkuOS. The concrete targets are 3D applications and demos, games, WebGL in a
@@ -31,26 +38,34 @@ mistaken for part of this driver.
 RenkuOS inherits Haiku's graphics split:
 
 - **`app_server`** is a 2D compositor. It talks to a graphics driver through
-  an accelerant that offers fills, blits, cursor and mode setting. It has no
-  3D path and no notion of a GPU command stream.
-- **The OpenGL kit** is what applications use (`BGLView`, `BGLRenderer`,
-  `libGL`). In Haiku's historic design, `libGL` loads a renderer **add-on**
-  that does the real work; the add-on is a self-contained Mesa or Gallium
-  renderer. The in-tree readme names `swrast` (classic Mesa software
-  rasteriser) and `swpipe` (Gallium software pipe) as the existing add-ons,
-  packaged separately as `mesa_swrast` and `mesa_swpipe`.
-- **Mesa's Haiku platform** is a second, newer path: Mesa builds `libEGL`
-  with a Haiku window-system platform, and `eglCreateWindowSurface` accepts a
-  `BWindow *` as the native window type. The in-tree `EGLTest` builds against
-  Mesa's Haiku `swrast` Gallium driver and clears a window through EGL.
+  an accelerant that offers modes, the frame buffer, cursor, DPMS, retrace,
+  page flipping and optional 2D hooks. Its normal drawing path is software;
+  the accelerant's fill and blit hooks are used by direct-screen applications,
+  not by the desktop compositor. It has no 3D path and no notion of a GPU
+  command stream.
+- **The OpenGL kit** is what applications use (`BGLView`, `libGL`). In the
+  current RenkuOS tree this is libglvnd's HGL implementation over EGL:
+  `BGLView` creates an EGL display, surface and context, swaps through EGL,
+  and presents the result through a `BitmapHook`/`BBitmap`. Mesa 26.3.1 builds
+  the Haiku EGL platform; libglvnd provides the OpenGL kit dispatch.
+- **The `BGLRenderer` add-ons are the heritage path.** Mesa 7.9.2 and 22
+  installed `swrast` and `swpipe` renderer add-ons (`mesa_swrast`,
+  `mesa_swpipe`); Mesa 22's patchset disables EGL. Those packages remain for
+  compatibility, but they are not the interface the current tree uses.
+- **Mesa's Haiku EGL platform is currently software-only by construction.**
+  `egl_haiku.cpp` creates its screen with `sw_screen_create(hgl_create_sw_winsys())`,
+  and `hgl_sw_winsys` allocates `BBitmap` display targets for the
+  `BitmapHook`. There is no hardware screen selection or hardware
+  display-target path yet.
 - **GLUT** is in the tree and uses `BGLView`. `GLTeapot` and `Haiku3D` are
   the stock 3D demos.
 - The **`framebuffer` accelerant** publishes the boot framebuffer and cannot
   change modes. There is no DRM, no KMS and no libdrm in the OS.
 
 So today, 3D is software: Mesa rasterises on the CPU and the result reaches
-the screen through `BGLView` and `app_server`. The hardware exists and works
-under Linux, but RenkuOS has no kernel GPU driver and no hardware renderer
+the screen through `BGLView`, EGL and `app_server`. The hardware exists and
+works under Linux, but RenkuOS has no kernel GPU driver. The app-facing path to
+extend is the current libglvnd `BGLView`/EGL one, not a new `BGLRenderer`
 add-on.
 
 The Debian reference proves the hardware path:
@@ -168,13 +183,19 @@ those exist in RenkuOS, and the T860 needs none of them.
 
 Mesa's `panfrost` Gallium driver and its Midgard compiler are MIT-licensed and
 are the portable half. They turn GL/GLES state into Midgard job chains and
-shader binaries. What they need from the OS is small and well isolated:
+shader binaries. What they need from the OS is a kernel-mode driver backend.
+Modern Mesa expresses this through `pan_kmod`, not the older
+`panfrost_winsys` wording:
 
-- a **winsys**: open the device, query GPU parameters, allocate and map
-  buffers, submit a job chain with input/output fences, wait, and reset;
-- a **buffer object** implementation that can be shared between contexts in a
-  share group;
-- an **EGL/GL front end** to present into a `BWindow` or a `BGLView`.
+- a **device, VM and buffer-object backend**: open the device, query GPU
+  parameters, create address spaces, allocate and map buffers, wait, and
+  reset;
+- a **submit path**: hand a job chain, its buffer handles and its fences to
+  the kernel. The panfrost backend keeps submission in a backend-specific
+  operation, so a native backend has to provide that operation too;
+- an **EGL/GL front end** to present into a `BWindow` or a `BGLView`; the
+  current Haiku platform already provides the `BGLView`/`BitmapHook` side of
+  this.
 
 The shader ISA and the tile-list/polygon-list body encoding live inside that
 Mesa half: the Midgard v5 compiler is under `src/panfrost/compiler`, and the
@@ -186,29 +207,29 @@ polygon-list layout. The complete opcode/control-word bitfields and the
 opaque per-tile body remain Mesa/hardware-private, a userspace port task
 rather than a kernel interface fact.
 
-Mesa's Linux panfrost winsys implements exactly that on top of the DRM
-panfrost UAPI. There are two ways to reuse it:
+Mesa's Linux panfrost backend implements this on top of the DRM panfrost UAPI.
+There are two ways to reuse it:
 
 | Option | What it means | Cost |
 |---|---|---|
-| A. Native winsys | Write a Haiku winsys that implements Mesa's `panfrost_winsys` hooks over a native device API; keep the Gallium driver and compiler untouched | One winsys and BO layer; no DRM emulation; the kernel API is ours to design |
-| B. DRM UAPI shim | Implement the panfrost DRM ioctls in the Haiku driver and a minimal libdrm shim, then use Mesa's existing winsys | Reuses more Mesa code, but adds a fake DRM layer and a GEM/syncobj model the OS does not otherwise need |
+| A. Native `pan_kmod` backend | Write a Haiku backend for Mesa's `pan_kmod` operations and submit path over a native device API; keep the Gallium driver and compiler untouched | One backend and BO layer; no DRM emulation; the kernel API is ours to design |
+| B. DRM UAPI shim | Implement the panfrost DRM ioctls in the Haiku driver and a minimal libdrm shim, then use Mesa's existing panfrost backend | Reuses more Mesa code, but adds a fake DRM layer and a GEM/syncobj model the OS does not otherwise need |
 
-Recommendation: **A**. The panfrost winsys interface is small, the OS has no
-DRM to be compatible with, and a native API can expose exactly the four
-operations Mesa needs. Option B is the fallback if the native winsys turns out
-to need changes inside the Gallium driver; keeping it as a documented
-alternative avoids a redesign later. Either way, the Gallium driver and the
-Midgard compiler are used unchanged.
+Recommendation: **A**. Mesa has already put the OS boundary at `pan_kmod`;
+the native backend keeps it there. Option B is the fallback if the native
+backend turns out to need changes inside the Gallium driver; keeping it as a
+documented alternative avoids a redesign later. Either way, the Gallium driver
+and the Midgard compiler are used unchanged.
 
-Licensing is compatible: Mesa is MIT. The kernel driver is written from the
-hardware document, not from panfrost's GPL source. If the DRM UAPI header is
-reused, it is GPL-2.0 with the Linux syscall note; a native interface avoids
-the question entirely.
+Licensing is compatible: Mesa is MIT, and the panfrost UAPI header is MIT. The
+Linux panfrost kernel driver is GPL-2.0 **[GPL]**, so the RenkuOS kernel driver
+is written from the hardware document, not ported from it. A native interface
+avoids importing even the DRM UAPI shape.
 
 ## Kernel interface
 
-The smallest interface that satisfies Mesa and stays safe:
+The smallest interface that satisfies Mesa's `pan_kmod` backend and stays
+safe. This is the shape a native Haiku backend must fill.
 
 | Operation | Inputs | Result |
 |---|---|---|
@@ -263,47 +284,44 @@ There are two ways a rendered frame reaches the screen, and they can coexist.
 
 ### EGL window surface (recommended first)
 
-Mesa's Haiku EGL platform already accepts a `BWindow *` as
-`EGLNativeWindowType` (the in-tree `EGLTest` does exactly this). With a
-hardware Gallium driver behind it, the platform allocates a colour buffer,
-lets the GPU render into it, and presents it to the window. The presentation
-step is the open question: `app_server` expects pixels in a bitmap or the
-framebuffer, so the platform either copies the rendered buffer into a
-`BBitmap` and draws it, or uses a direct buffer if the accelerant provides
-one. For 1920x1080 RGBA the copy is about 8 MiB per frame; at 60 Hz that is
-about 500 MB/s, which the memory system can carry but which is not free.
+Mesa's Haiku EGL platform accepts a `BWindow *` or a `BitmapHook` as the
+native window; `BGLView` already supplies the hook. With a hardware Gallium
+driver behind it, the platform allocates a colour buffer, lets the GPU render
+into it, and presents it to the view. The current platform hardcodes a software
+screen (`sw_screen_create`), so the work is to add hardware screen selection
+and a hardware display-target path, not to invent a new window protocol.
 
-This path reuses Mesa's Haiku platform and the existing `EGLTest` shape, and
-does not require changing the OpenGL kit. It is the lowest-risk way to get a
-hardware-rendered triangle into a window.
+The presentation step is the open question: `app_server` expects pixels in a
+bitmap or the framebuffer, so the platform either copies the rendered buffer
+into a `BBitmap` and draws it, or uses a direct buffer if the accelerant
+provides one. For 1920x1080 RGBA the copy is about 8 MiB per frame; at 60 Hz
+that is about 500 MB/s, which the memory system can carry but which is not
+free.
+
+This path reuses Mesa's Haiku platform, libglvnd's `BGLView`, and the existing
+`EGLTest` shape, and does not require changing the OpenGL kit. It is the
+lowest-risk way to get a hardware-rendered triangle into a window.
 
 On the Debian reference, a panfrost buffer object exported as a dma-buf was
 imported by the VOP and page-flipped successfully, so the kernel-side
 zero-copy presentation path works. The Mesa/GBM `kmscube` route also works:
 with stdin held open it showed a stable spinning cube for about 45 seconds,
 and a dumb-buffer colour-bar pattern held for 40 seconds. The remaining work
-for RenkuOS is the `BWindow`/BGLView presentation step, not the VOP, dma-buf
-or GL rendering path.
+for RenkuOS is the `BGLView`/EGL presentation step, not the VOP, dma-buf or GL
+rendering path.
 
-### `BGLView` renderer add-on
+### The `BGLView`/EGL path is the current one
 
-The OpenGL kit loads a `BGLRenderer` add-on. A hardware renderer add-on would:
+The current tree does not load a `BGLRenderer` add-on for GL. RenkuOSPorts'
+libglvnd implements `BGLView` in its HGL layer over EGL: it creates an EGL
+display, surface and context, makes them current, swaps through EGL, and
+draws the resulting bitmap. A new hardware renderer should therefore extend
+the EGL platform and keep `BGLView` unchanged.
 
-- create an EGL or Gallium context for the view;
-- render in `Draw()` or on demand;
-- present via `SwapBuffers()`, either into the view's direct buffer
-  (`DirectConnected()` gives the frame buffer pointer, stride, colour space
-  and clip list) or through a bitmap and `app_server`;
-- handle `EnableDirectMode()` and resize.
-
-The `fake_renderer` test shows the interface; the existing `swrast` add-on
-shows the packaging. A panfrost add-on could reuse the Mesa Haiku platform
-internally, or call the Gallium driver directly. This path keeps GLTeapot and
-GLUT working unchanged, because they already use `BGLView`.
-
-Recommendation: build the EGL window path first, then wrap it in a
-`BGLRenderer` add-on so `BGLView` applications get hardware rendering without
-changing their code. Do not change the `BGLView` API.
+The old `BGLRenderer` add-ons remain relevant only to the Mesa 7.9.2 and 22
+packages. If a compatibility requirement for that ABI appears, a renderer
+add-on could wrap the same EGL path, but it should not be the primary design.
+Do not change the `BGLView` API.
 
 ### What about direct rendering into the framebuffer?
 
@@ -325,15 +343,16 @@ Each milestone is testable on its own and leaves the previous one working.
    fences, reset. Test: a command-line program submits a clear job and reads
    the buffer; a second program triggers an MMU fault and observes recovery.
 3. **Mesa build.** Build Mesa for RenkuOS/arm64 with the panfrost Gallium
-   driver and the native winsys; keep llvmpipe/swrast as the fallback. Test:
-   `eglinfo` and `es2_info` report panfrost, the GPU is opened, and a
+   driver and the native `pan_kmod` backend; keep llvmpipe as the fallback.
+   Test: `eglinfo` and `es2_info` report panfrost, the GPU is opened, and a
    surfaceless/pbuffer clear renders.
 4. **First hardware triangle.** EGL surfaceless or pbuffer, a known triangle,
    readback compared with llvmpipe. Test: pixel-exact or within the documented
    tolerance; no MMU faults; fences complete.
-5. **Window presentation.** EGL window surface on a `BWindow`, then a
-   `BGLRenderer` add-on for `BGLView`. Test: GLTeapot and Haiku3D render on
-   the GPU; resizing, expose and quit behave.
+5. **Window presentation.** Add hardware screen selection and the
+   `BitmapHook` presentation path to Mesa's Haiku EGL platform. Test:
+   GLTeapot and Haiku3D render on the GPU through the existing `BGLView`;
+   resizing, expose and quit behave.
 6. **Applications.** Run the GLES test programs and a GLUT demo, then one real
    game through SDL2/GL or GLES, and, if a browser with an EGL/GLES path is
    available, a WebGL 1 and WebGL 2 page. Test: the game is playable at the
@@ -378,22 +397,24 @@ the display driver must not depend on the GPU driver being present.
 - **quirk (observed):** Mesa's Haiku EGL platform accepts a `BWindow *` as
   the native window, so EGL window surfaces are viable without a new window
   system protocol.
-- **quirk (observed):** the current in-tree GL path is software-only
-  (`swrast`/`swpipe`), and the EGL test is built against Mesa's Haiku
-  `swrast`. There is no existing hardware renderer add-on to copy.
+- **quirk (observed):** the current GL path is libglvnd's `BGLView`/HGL over
+  Mesa 26.3.1's Haiku EGL platform, with llvmpipe as the renderer. The
+  `BGLRenderer` add-ons belong to the Mesa 7.9.2 and 22 packages. There is no
+  hardware renderer or hardware EGL screen to copy.
 - **quirk (inferred):** `BGLView` direct mode has no direct buffer to connect
   to on the `framebuffer` accelerant, so the first hardware path must present
   through a bitmap or EGL surface.
 - **quirk (hardware):** the GPU is non-coherent with the CPU, so every shared
   buffer needs explicit cache maintenance; this is a correctness requirement,
   not an optimisation.
-- **unknown:** whether the current arm64 OpenGL kit loads external renderer
-  add-ons or links Mesa directly, and what ABI version it expects. The
-  in-tree readme describes the historic x86/gcc2 design. Confirm on the
-  target build before choosing the add-on route.
-- **unknown:** the Mesa version and configuration that RenkuOSPorts will
-  ship, and whether its Gallium build includes panfrost for arm64. The
-  Midgard compiler is mature but the packaging may disable it.
+- **unknown:** whether a Haiku `pan_kmod` backend can be added without touching
+  the panfrost Gallium driver, and how the Haiku EGL platform should select a
+  hardware screen when the GPU driver is present. A small downstream Mesa
+  patch is acceptable if the backend cannot be fully upstreamed.
+- **unknown:** how much arm64 Mesa work is needed. RenkuOSPorts pins Mesa
+  26.3.1 but does not build panfrost; Debian's arm64 Mesa 25.0.7 does, which
+  proves the Gallium driver is viable on this GPU, not that the RenkuOS build
+  needs no changes.
 - **unknown:** the exact cost of the window-present copy at 1920x1080, and
   whether a direct-buffer path through the VOP accelerant is worth adding.
 - **unknown:** how buffer sharing with the VOP should work: map the same
@@ -405,13 +426,14 @@ the display driver must not depend on the GPU driver being present.
 
 ## Open questions
 
-1. Native winsys or DRM UAPI shim? (Recommendation: native.)
-2. Which front end first: EGL window surfaces or a `BGLRenderer` add-on?
-   (Recommendation: EGL first, add-on second.)
-3. Does the target Mesa build enable panfrost for arm64, and which Mesa
-   version does RenkuOSPorts pin? Debian's Mesa 25.0.7 arm64 build does include
-   panfrost and runs panfrost on this GPU with GL 3.1 / GLES 3.1, so the
-   upstream build system supports it; the RenkuOSPorts pin is still open.
+1. Native `pan_kmod` backend or DRM UAPI shim? (Recommendation: native.)
+2. How should Mesa's Haiku EGL platform select a hardware screen and present
+   its output? (Recommendation: extend the existing EGL platform and keep
+   `BGLView`; do not add a new `BGLRenderer` path.)
+3. RenkuOSPorts' Mesa 26.3.1 build does not enable panfrost. Add it for the
+   architectures with a GPU driver and confirm the arm64 build; Debian's arm64
+   Mesa 25.0.7 proves the Gallium driver runs on this GPU, not that the
+   RenkuOS build is already correct.
 4. Should the 3D stack be part of the base image or an optional package?
 5. Is a GL compositor in scope at all, and if so, after which milestone?
 6. Who owns scanout buffers shared between the GPU and VOP drivers?

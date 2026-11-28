@@ -11,7 +11,8 @@ Sources consulted:
 - `vop-rk3399.md`, `edp-rk3399.md`, `cru-clocks.md` in this repository.
 - Pinebook Pro device tree: panel, backlight, eDP and VOP nodes.
 
-Related: `vop-rk3399.md`, `edp-rk3399.md`, `cru-clocks.md`.
+Related: `vop-rk3399.md`, `edp-rk3399.md`, `cru-clocks.md`,
+[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
 
 ## What exists today
 
@@ -162,9 +163,25 @@ The accelerant runs in userland and owns the policy:
 | `B_DPMS_CAPABILITIES` / `B_DPMS_MODE` / `B_SET_DPMS_MODE` | if DPMS | VOP standby and panel/backlight |
 | `B_SET_BRIGHTNESS` / `B_GET_BRIGHTNESS` | optional | PWM duty |
 | `B_ACCELERANT_RETRACE_SEMAPHORE` | optional | vblank semaphore |
-| `B_ACCELERANT_ENGINE_COUNT`, `B_ACQUIRE_ENGINE`, `B_RELEASE_ENGINE`, `B_WAIT_ENGINE_IDLE`, `B_GET_SYNC_TOKEN`, `B_SYNC_TO_TOKEN` | yes | synchronization stubs are enough |
+| `B_ACCELERANT_ENGINE_COUNT`, `B_ACQUIRE_ENGINE`, `B_RELEASE_ENGINE`, `B_WAIT_ENGINE_IDLE`, `B_GET_SYNC_TOKEN`, `B_SYNC_TO_TOKEN` | required by the API | synchronization stubs are enough for the normal desktop; `BWindowScreen` direct mode acquires a 2D engine and needs them to work |
 | `B_MOVE_CURSOR`, `B_SET_CURSOR_SHAPE`, `B_SHOW_CURSOR` | optional | hardware or software cursor |
-| `B_SCREEN_TO_SCREEN_BLIT`, `B_FILL_RECTANGLE`, `B_INVERT_RECTANGLE`, `B_FILL_SPAN` | optional | 2D acceleration |
+| `B_SCREEN_TO_SCREEN_BLIT`, `B_FILL_RECTANGLE`, `B_INVERT_RECTANGLE`, `B_FILL_SPAN` | optional | direct-screen 2D only; the normal `app_server` drawing path does not call them |
+
+Two paths use these hooks, and they are not the same:
+
+- **Normal desktop.** `AccelerantHWInterface` uses modes, the frame buffer,
+  cursor, DPMS, retrace, overlays and page flipping. It draws with its own
+  software rasteriser and copies the result to the front buffer. The engine
+  and 2D hooks are not required.
+- **Direct screen.** `BWindowScreen` clones the accelerant, sets a mode,
+  obtains the frame buffer, acquires a `B_2D_ACCELERATION` engine and exposes
+  the 2D hooks to the application through `CardHookAt()`. `app_server`'s
+  `DWindowHWInterface` supports this path.
+
+Hardware 3D is neither of these. It is a separate GPU device driver and a Mesa
+renderer, documented in
+[`decisions/0001`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
+Do not add Mali job submission to the accelerant.
 
 The accelerant gets the device fd in `B_INIT_ACCELERANT`. It asks the driver
 for the clone info, clones the shared info and frame buffer areas, and keeps
@@ -273,8 +290,10 @@ sign that the driver's panel timing or GRF input select is wrong.
 - **2D acceleration**: the VOP can scale and position windows. The
   `B_SCREEN_TO_SCREEN_BLIT`, `B_FILL_RECTANGLE`, `B_INVERT_RECTANGLE` and
   `B_FILL_SPAN` hooks can be implemented by CPU copies first; the window
-  scaler is a later optimization. The app_server falls back to software when
-  the hooks return `NULL`.
+  scaler is a later optimization. The normal `app_server` drawing path does
+  not call these hooks; they are exposed to direct-screen applications through
+  `BWindowScreen`. Implement them only if direct-screen 2D is wanted, and do
+  not make them a prerequisite for the 3D driver.
 
 ## DPMS and brightness
 

@@ -1,15 +1,30 @@
 # Hardware behaviour specifications
 
 Clean-room reference material for RenkuOS hardware support. This repository holds
-**behaviour documents only** — no source code, no headers, no copied comments.
+**behaviour documents and architecture decision records only** — no source code, no
+headers, no copied comments.
 
-The reason it exists: the useful references for this hardware (Linux drivers, and the parts of
-the BSD stacks that are imported Linux DRM) are GPL-2.0, which RenkuOS cannot link into the
-kernel under D3. Reading them for facts is fine; carrying their code or comments across is
-not. A separate session writes the behaviour documents from datasheets, the running system
-and licence-clean sources; the implementing session works only from those documents.
+The reason it exists: many useful references for this hardware — the Linux drivers for the
+RK3399 blocks and the panfrost kernel driver — are GPL-2.0, which RenkuOS cannot link into
+the kernel under D3. Some BSD DRM code is MIT and can be reused directly, but that does not
+cover the Mali kernel driver. Reading GPL sources for facts is fine; carrying their code or
+comments across is not. A separate session writes the behaviour documents from datasheets,
+the running system and licence-clean sources; the implementing session works only from those
+documents.
 
 Process rules: see [REQUIREMENTS.md](REQUIREMENTS.md). Document shape: [TEMPLATE.md](TEMPLATE.md).
+
+## Architecture decisions
+
+Decisions live in `decisions/`; they are not hardware specifications and do not
+replace the target documents. They record how RenkuOS should use the hardware
+facts, with the current RenkuOS tree as the authority and the BeOS heritage
+described separately.
+
+- `decisions/0001-accelerant-model-and-hardware-3d.md` — keep the accelerant
+  model as the display and 2D authority; add hardware 3D as a separate native
+  GPU driver reached through Mesa's Haiku EGL platform and a `pan_kmod`
+  backend, not through accelerant hooks or DRM/KMS. Status: proposed.
 
 ## Documents needed
 
@@ -102,7 +117,8 @@ the document can describe the same hardware without reproducing those branches' 
 ### 7. GPU / 3D (in scope, last)
 
 This is a separate project from the display bring-up and is deliberately last: it needs a
-kernel GPU driver, a userspace GL stack and an integration decision. The clean-room rules
+kernel GPU driver, a userspace GL stack and an integration decision. The integration decision
+is recorded in `decisions/0001-accelerant-model-and-hardware-3d.md`. The clean-room rules
 still apply; the kernel reference is panfrost (GPL-2.0, facts only) and the portable half is
 Mesa (MIT), which can be ported.
 
@@ -113,11 +129,12 @@ Mesa (MIT), which can be ported.
 - `mali-midgard-isa.md` — the userspace-owned Midgard v5 VLIW bundle model, register
   conventions, instruction classes, shader compilation flow, and the tiler polygon-list and
   heap layout.
-- `3d-stack.md` — the integration plan: Mesa's panfrost Gallium driver (MIT) versus Haiku's
-  current `libGL`/GLES/EGL state, the kernel-driver interface, and why `app_server` (a 2D
-  compositor) does not benefit without a separate GL path. The targets are applications that
-  need 3D acceleration: games, WebGL, 3D apps and the GPU side of video playback. Hardware
-  video decode is a separate VPU/VDEC project, not this driver.
+- `3d-stack.md` — the hardware and integration plan: Mesa's panfrost Gallium driver (MIT),
+  the current libglvnd `BGLView`/Mesa EGL state, the kernel-driver interface, and why
+  `app_server` (a 2D compositor) does not benefit without a separate GL path. The
+  architecture decision is in `decisions/0001-accelerant-model-and-hardware-3d.md`. The
+  targets are applications that need 3D acceleration: games, WebGL, 3D apps and the GPU side
+  of video playback. Hardware video decode is a separate VPU/VDEC project, not this driver.
 
 ## How a document moves to done
 

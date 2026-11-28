@@ -21,7 +21,8 @@ Sources consulted:
   mapping, GL workload and thermal sample).
 
 Related: `cru-clocks.md`, `vop-rk3399.md`, `graphics-driver.md`, `3d-stack.md`,
-`mali-perfcnt-t860.md`, `mali-midgard-isa.md`.
+`mali-perfcnt-t860.md`, `mali-midgard-isa.md`,
+[`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
 
 ## Hardware overview
 
