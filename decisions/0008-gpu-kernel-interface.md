@@ -117,7 +117,10 @@ for diagnostics.
   supplies a physical address or a translation-table base.
 - The driver owns GPU interrupts, faults, watchdog and reset. A fault fails the
   affected fence and may escalate to a global reset; it never silently retries
-  an opaque chain.
+  an opaque chain. For v0 the escalation is global: the fault fails every
+  in-flight device fence, the slot is hard-stopped, and the GPU is reset and
+  reinitialised when the slot cannot be cleared. Per-VM isolation is a later
+  layer (see open question 4).
 
 ### 5. Cache and coherency
 
@@ -280,8 +283,11 @@ Not flexible:
    Mesa's share groups, or is cross-process export needed in v0?
 3. Should the kernel perform a debug-only cache sweep at submit to catch
    missing BO sync, or is the test harness enough?
-4. What is the exact fault-to-fence escalation policy: fail the submitting
-   context, fail the VM, or reset the whole GPU immediately?
+4. Fault-to-fence escalation is resolved for v0 (provisional, 2026-11-28):
+   global escalation. A fault fails all in-flight device fences; the driver
+   hard-stops the slot, and if the slot cannot be cleared it resets and
+   reinitialises the GPU. Per-VM isolation, where only the faulting VM's fences
+   fail, is deferred until there is more than one live VM.
 5. Does the first presentation path copy the whole frame into a `BBitmap`, or
    can the EGL platform share the BO directly with `app_server`?
 6. When does the interface become v1, and which consumers are allowed to
