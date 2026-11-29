@@ -815,6 +815,165 @@ manager is driven directly by the kernel; the firmware-based control processor
 arrives with Bifrost. A RenkuOS driver therefore needs no firmware blob for
 the T860.
 
+### RenkuOS P1 (2026-11-28)
+
+The RenkuOS `mali` driver attaches to the FDT node, maps the GPU, CRU and PMU
+windows, publishes `/dev/gpu/mali`, and does no hardware access at attach. The
+sequence is userland-triggered: `echo on|p1|off > /dev/gpu/mali`, with the
+report returned by `cat`. This avoids the boot hang the first version caused
+by reading the GPU before the domain and clocks were up.
+
+Verified on the board (2026-11-28), with the GPU left powered and clocked:
+
+- `CLKSEL_CON(13) = 0x000361`: NPLL parent, divider 2, 500 MHz. The GPU gates
+  read zero (on) and `PMU_PWRDN_ST` bit 15 cleared (domain already on after a
+  cold boot).
+- `GPU_ID 0x08602000`; the feature and thread registers match the Debian
+  table above exactly.
+- Soft reset completes (`GPU_INT_RAWSTAT` bit 8 set, `GPU_STATUS` zero).
+- Units: present `0xf` shader / `0x1` tiler / `0x1` L2; power-on completes and
+  the ready bitmaps match.
+- After the units are up, the configuration registers read back
+  `JM_CONFIG 0x000038`, `SHADER_CONFIG 0x010000`, `TILER_CONFIG 0x000001`,
+  matching the Debian values.
+
+The configuration registers are at `0xf00`/`0xf04`/`0xf08`; an early version
+used `0xf0`/`0xf4`/`0xf8` and the writes were lost. The driver applies the
+quirks after the unit power-on, which is the reference's working order.
+`off` restores the saved CRU gate, clock-select and PMU state; the driver only
+powers the domain down again if it powered it up.
+
+### RenkuOS P2 (2026-11-28)
+
+The first memory-management increment is verified. The driver allocates a
+64 KiB physically-contiguous buffer object, fills it with a CPU pattern,
+cleans the lines with `dc civac`, builds a four-level LPAE walk in a 16 KiB
+contiguous area, and maps the first 4 KiB page at GPU VA `0x80000` in AS0:
+
+```text
+mmu: BO 65536 bytes phys 0x16be000 gpu 0x80000
+mmu: tables phys 0x1503000 L0[0] 0x1504003 L1[0] 0x1505003
+  L2[0] 0x1506003 L3[128] 0x600000016be2c1
+mmu: AS0 TRANSTAB 0x1503003 MEMATTR 0x888d88 TRANSCFG 0x0
+  STATUS 0x000000 FAULTSTATUS 0x000000 update ok
+```
+
+The final descriptor has the block type, attribute index 0, outer-shareable,
+access bits 7:6 set, XN bits 54:53 set and no ARM access flag, matching the
+live Debian example. `AS_COMMAND_UPDATE` completes with the status and fault
+registers clear.
+
+`AS_TRANSTAB` is written with only the table mode bits (`0x3`). Debian's live
+table pointer has bit 2 set (`0x7`), which marks table walks as inner-cacheable;
+that is worth adopting once the first GPU job reads the buffer. The CPU-side
+mapping of the buffer to userspace is still a proposal (Q-001), so this
+increment proves the tables and the address-space update, not GPU-side
+translation.
+
+### RenkuOS P3 (2026-11-28)
+
+A write-value job now runs through the mapped buffer and completes. The
+driver builds a 64-byte job descriptor from Mesa's Midgard v5 layout (MIT
+genxml):
+
+- Header flags `0x5`: 64-bit job (bit 0) and type 2 (write value, bits 1-7);
+  the fault pointer is a mapped GPU address rather than zero, so a fault
+  cannot cascade into an unmapped write; next and dependencies are zero.
+- Payload at offset 32: the target GPU address `0x80100` (a 64-bit GPU VA) and
+  type 3, "zero".
+
+Submission uses slot 0 with affinity `0xf`, `JS_CONFIG 0x3300` (address space
+0, clean and invalidate on both ends, priority 0, matching the live Debian
+value), and the staging registers: `JS_HEAD_NEXT`, `JS_AFFINITY_NEXT`,
+`JS_CONFIG_NEXT`, then `JS_COMMAND_NEXT = 1` (start).
+
+Verified:
+
+```text
+job: slot 0 chain 0x80000 target 0x80100 value 0xdeadbeef -> 0x000000
+job: rawstat 0x000001 stat 0x000000 JS_STATUS 0x000000 JS_STATE 0x000000 -> done
+P3 done; write-value job completed and read back
+```
+
+The buffer's initial pattern at offset `0x100` is `0x03030303`, and the driver
+writes `0xdeadbeef` there before submission, so the zero readback is the GPU's
+write. The CPU cleans the descriptor and target before the job and cleans and
+invalidates the buffer after it, which is the path a non-coherent GPU needs.
+This proves MMU translation, job submission, completion and readback; the
+shader path (a fragment or compute job) is still ahead.
+
+### RenkuOS P4 (2026-11-28)
+
+The fault path is verified with an injected translation fault. The driver
+masks the GPU, job and MMU interrupt outputs, clears their raw status, and
+submits the same write-value job with the target set to the second page of the
+buffer (`0x00082000`), which the address space deliberately does not map. A
+1 s watchdog covers a job that never completes; on expiry the driver issues a
+live hard stop before resetting.
+
+Observed:
+
+```text
+fault: target 0x82000 (unmapped); job WATCHDOG
+fault: rawstat 0x000000 stat 0x000000 JS_STATUS 0x00000008 JS_STATE 0x00000001
+fault: GPU_INT_RAWSTAT 0x00000000 GPU_FAULT_STATUS 0x00000000 GPU_FAULT_ADDRESS 0x0
+fault: MMU_RAWSTAT 0x00000001 MMU_STAT 0x00000000
+  AS0_FAULTSTATUS 0x7c0003c3 AS0_ADDRESS 0x00082000 extra 0x0
+fault: watchdog hard-stop, JS_STATUS 0x00000008 JS_STATE 0x00000001
+fault: captured; resetting
+recover: valid job done, target 0xdeadbeef -> 0x00000000 (JS_STATUS 0x00000000)
+P4 done; fault captured and GPU recovered
+```
+
+Interpretation:
+
+- `AS0_FAULTSTATUS` low byte `0xc3` is `TRANSLATION_FAULT_3`, bits 9:8 = `0b11`
+  is a write access, and the fault address is the unmapped `0x82000`. The
+  fault is confined to AS0: `GPU_FAULT_STATUS` stays zero, matching the
+  reference's observation that a bad pointer surfaces as an MMU fault rather
+  than a top-level GPU fault.
+- The faulting job does **not** raise the job-manager error bit for this
+  write-value case; it stays `ACTIVE` (`JS_STATUS` bit 3, `JS_STATE` bit 0).
+  The watchdog, not the error interrupt, is what catches it.
+- A live hard stop (`JS_COMMAND = 3`) after the watchdog did not clear the busy
+  state; the subsequent soft reset did. The recovery sequence (reset, unit
+  power/configuration, MMU rebuild, valid job) completed and the buffer read
+  back zero.
+- The interrupt masks stay zero throughout, so the fault cannot reach an
+  interrupt line that no driver owns.
+
+### RenkuOS P2 userspace ABI (2026-11-29)
+
+The driver exposes the draft v0 interface from ADR 0008 as private ioctls on
+`/dev/gpu/mali`: `VERSION`, `VM_CREATE`/`VM_DESTROY`, `ALLOC`/`FREE`, ranged
+`SYNC`, synchronous `SUBMIT` and `FENCE_WAIT`. `VERSION` reports the ABI
+version, GPU id, capability bits, the VA window (`0x100000` + `0x100000`) and
+the maximum BO size (1 MiB). `ALLOC` builds a page-backed BO from a cloneable
+area, fills the per-page PTEs and maps it into the calling team; `FREE` unmaps
+the GPU range and deletes the source area while clones keep the pages. Every
+entry point validates its flags and handles; text commands and ioctls are not
+mixed within one client session.
+
+The userland smoke test (64 KiB BO, write-value chain, sync out, submit, fence
+wait, ranged sync back, read back, free) on the Pinebook Pro:
+
+```text
+abi 0.1 gpu 0 caps 0x7 va 0x100000+0x100000 max bo 1048576
+vm 1
+bo 1 va 0x100000 map 0xcd3cf80000 size 65536 area 51365
+submit rc 0 fence 1 status 0
+readback 0 (expected 0)
+```
+
+The GPU id reads zero in `VERSION` only because no hardware access has happened
+yet; it reports `0x08602000` once the device is up. Three consecutive runs pass,
+and a run after the P4 fault/reset recovery also passes, so the recovered device
+is usable. The first hardware iteration failed in `ALLOC`: the legacy
+`get_memory_map()` returns `B_OK`, not an entry count, and appends a terminator;
+the driver uses `get_memory_map_etc()` with an in/out count.
+
+The ABI is a spike interface under the draft ADR 0008, not a stable UAPI.
+
 ## Initialisation sequence
 
 The order below is the hardware's; the reference follows it **[GPL]**.
