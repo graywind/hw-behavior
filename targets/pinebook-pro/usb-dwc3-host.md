@@ -257,6 +257,104 @@ Debian 13, kernel 6.12.115, 2026-11-27, both wrappers probed:
   alt mode is negotiated, and the dock exposes a USB Billboard device. See
   `usb-c-dock.md`.
 
+### xHCI working state (2026-11-28)
+
+Both controllers, dock attached, read from the xHCI debugfs
+(`/sys/kernel/debug/usb/xhci/xhci-hcd.{4,5}.auto/`):
+
+- Capability: CAPLENGTH 32, HCIVERSION `0x0110`; HCSPARAMS1 `0x02000140`
+  (64 slots, 2 ports); HCSPARAMS2 `0x0c0000f1` (**0 scratchpad buffers**);
+  HCCPARAMS1 `0x0220fe64`; DOORBELLOFF `0x480`, RUNTIMEOFF `0x440`.
+- Operational: USBCMD `0x5`, USBSTS `0x0`, CRCR `0x8`, DCBAAP
+  `0x0a6b5000`, CONFIG `0x40`.
+- Runtime: IMAN `0x2`, IMOD `0xa0`, ERSTSZ 2, ERSTBA `0x0a6b1000`,
+  ERDP `0x0a6b3d00`.
+- Slots 1-8 are in use for the dock tree; ports 01 and 02 exist.
+- `quirks 0x0000808002000010`: SPURIOUS_SUCCESS (4), BROKEN_PORT_PED (25),
+  SG_TRB_CACHE_SIZE (39), WRITE_64_HI_LO (47) **[GPL]**.
+- The running DTB exposes only clocks/resets/status on the wrapper node;
+  no `xhci-*` quirk properties were visible at `usb@fe800000` this boot.
+- Clocks: `aclk_usb3` 297 MHz; `clk_usb3otg{0,1}_ref` and `_suspend`
+  24 MHz; `clk_usb2phy{0,1}_ref` 24 MHz; `aclk_gpu` 200 MHz at rest.
+- Type-C/TCPM: AMA partner, `data_role=host`, `power_role=sink`,
+  orientation normal, PD 3.0. The TCPM log shows the AMA SVIDs `0xff01`
+  and `0x04e8` and two alternate modes. No DP alt mode.
+- FreeBSD reference **[BSD]**: its xHCI quirks are only
+  `XHCI_QUIRK_DISABLE_PORT_PED` and `XHCI_QUIRK_DMA_32B`; its
+  `rk_dwc3.c` enables the RK3399 clocks (`ref_clk`, `suspend_clk`,
+  `bus_clk`, optional clocks), deasserts the `usb3-otg` reset and brings
+  up the USB PHY before the DWC3 host.
+- Linux DWC3 host glue **[GPL]**: `dwc3_power_off_all_roothub_ports()`
+  runs before the xHCI is added, and `dwc3_xhci_plat_start()` calls
+  `dwc3_enable_susphy(dwc, true)` in `plat_start`.
+
+### RenkuOS host init (2026-11-28)
+
+The RenkuOS drivers now do the following before the xHCI block starts. The
+code lives in `src/add-ons/kernel/busses/usb/usb_fdt.h` and `xhci.cpp` on the
+`testing/pinebook` branch.
+
+- **Wrapper clocks and reset.** The CRU gates `CLKGATE_CON(12)` bits 0/1/3
+  (OTG0) or 0/2/4 (OTG1) and `CLKGATE_CON(30)` bits 1/3/4 or 2/3/4 are enabled,
+  and the `usb3-otg` reset is released through `SOFTRST_CON(18)` bit 5 or 6
+  (the bit follows the Linux reset ID table; the FreeBSD glue gets the same
+  resources from its clock and reset frameworks) **[GPL]** for the bit
+  positions, **[BSD]** for the order (clocks first, then the reset, then the
+  core).
+- **Core and PHY soft reset.** `GCTL` bit 11 is asserted together with
+  `GUSB2PHYCFG` bit 31 and `GUSB3PIPECTL` bit 31, held for 1 ms, then released
+  in the reverse order **[BSD]**. The PHY interface configuration is applied
+  afterwards, because the core reset wipes it.
+- **Host mode.** `GCTL` bits 13:12 are set to 1, `GUCTL` bit 14 and `GUCTL1`
+  bit 28 are set, and the USB2/USB3 suspend bits stay clear for bring-up.
+- **Root hub ports.** Right after host mode, `PORTSC.PP` is cleared on every
+  port, as the Linux host glue does before the xHCI reset **[GPL]**. The hub
+  driver sets port power again when it initialises the root hub.
+- **xHCI register writes.** The 64-bit operational and runtime registers keep
+  the low-word-first order. Linux applies its write-64-hi-lo quirk to `ERSTBA`
+  only, and this controller accepts that register in either order; a blanket
+  high-word-first order produced an immediate `Host System Error` and no
+  command completions on the first test image (2026-11-28). The port-disable
+  write from the port-enable clear-feature path is skipped for DWC3 revisions
+  at or below 3.00a (this board's `GSNPSID` low half is `0x300a`) **[BSD]**,
+  **[GPL]**. The SG-TRB-cache-size quirk has no code path here: the RenkuOS
+  USB stack submits contiguous buffers, not scatter-gather lists.
+- **PHY suspend.** Once the host block runs, `GUSB3PIPECTL` bit 17 is set
+  again, as the Linux host glue does from its xHCI start callback **[GPL]**.
+  USB2 PHY suspend stays off because the board's device tree sets
+  `snps,dis_u2_susphy_quirk`.
+
+A boot of the first version of this change (2026-11-28) reported `Host System
+Error` at controller start and then every Enable Slot timed out. The DWC3
+register values read back identically to the known-good image, and the wrapper
+gate/reset readbacks were correct, so the failure came from the xHCI
+programming that followed. Restoring the original low-then-high 64-bit write
+order and removing the command-ring padding fixed it.
+
+The verified boot (2026-11-28) logs:
+
+```text
+rk3399: 0xfe800000 GSNPSID 0x5533300a ... CLKGATE12 0x0b0000
+  CLKGATE30 0x1a0000 SOFTRST18 0x200000
+rings: DCBAA 0x1315000 event 0x1600040 command 0x1600d40
+  -> DCBAAP 0x1315000 CRCR 0x000008 ERSTSZ 0x000001
+  ERSTBA 0x1600000 ERDP 0x1600060
+No-Op No error (CMD 0x00000d STS 0x000000)
+```
+
+`CRCR` reads back only the running bit, as on Debian (`0x8`); the command ring
+pointer itself is not readable. `ERDP` had advanced by two events when it was
+read, so the event ring was live. There is no `Host System Error` and no
+Enable Slot failure, and the dock enumerates on controller 4: both VIA Labs
+hubs, the RTL8153 `usb_ecm` interface, the card reader and the audio device.
+The remaining xHCI log lines are the pre-existing `TRB … not found in the
+endpoint` / `Missed service` messages (9 on this boot), which the endpoint
+padding only reduces.
+
+The ring-address / No-Op diagnostics used for this test are kept out of the
+tree as `artifacts/xhci-ring-diagnostics-2026-11-28.patch`; the tree keeps only
+the permanent failure log line (`command N timed out`).
+
 ## Quirks and unknowns
 
 - **quirk (observed):** firmware resets the controllers on handover and leaves
@@ -269,6 +367,14 @@ Debian 13, kernel 6.12.115, 2026-11-27, both wrappers probed:
 - **quirk (inferred):** the wrapper reset must be deasserted before the PHY is
   initialized; the reference glue carries an explicit comment about the PHY
   timing out otherwise **[GPL]**.
+- **quirk (observed):** a **warm reboot** with the USB-C dock attached leaves
+  the dock link down on RenkuOS; the board boots and is otherwise healthy, but
+  no dock device appears on the xHCI ports. A **cold boot** (long power-button
+  press, then power on) brings the dock back. Seen twice on 2026-11-28 with the
+  same image and the same dock. The cause is not established; candidates are
+  the Type-C role controller's state across a warm reset and the dock's own
+  power sequencing. Until it is understood, use a cold boot when the dock must
+  be present.
 - **unknown:** whether the core actually reads back `0x5533290a` on this
   board; the TRM value is the reset value, not a measurement.
 - **unknown:** the exact Type-C role behaviour when the FUSB302 is not driven.
@@ -277,6 +383,11 @@ Debian 13, kernel 6.12.115, 2026-11-27, both wrappers probed:
 - **unknown:** whether both controllers are wired to physical ports. The board
   enables both; the Type-C connector is on the first. The second controller's
   connector assignment has not been verified.
+- **quirk (observed) [GPL]:** the DWC3 xHCI carries SPURIOUS_SUCCESS,
+  BROKEN_PORT_PED, SG_TRB_CACHE_SIZE and WRITE_64_HI_LO, and the Linux DWC3
+  host powers off all root hub ports before adding the xHCI. These are the
+  xHCI-side candidates for a RenkuOS driver that times out on Enable Slot;
+  the FreeBSD xHCI needs neither, so compare the DWC3 host init as well.
 
 ## Test plan
 
@@ -302,10 +413,13 @@ Debian 13, kernel 6.12.115, 2026-11-27, both wrappers probed:
 
 ## Open questions
 
-1. What `GSNPSID` and `GHWPARAMS0` does each wrapper report on this board? Not
-   exposed: this kernel registers no DWC3 debugfs, so neither value can be
-   read without a driver-side register access. The xHCI side does report HCI
-   1.1 with `HCCPARAMS 0x0220fe64` on both.
+1. What `GSNPSID` and `GHWPARAMS0` does each wrapper report on this board? The
+   RenkuOS driver logs `GSNPSID 0x5533300a`, `GHWPARAMS0 0x2020400a`, `GCTL
+   0x30c11004`, `GUSB2PHYCFG 0x101408`, `GUSB3PIPECTL 0x1080002`. On Debian
+   there is no DWC3 debugfs, and a `busybox devmem` probe of the DWC3 global
+   window dies with a Bus error (device-memory mapping), so the remaining
+   globals still need a driver-side read. The xHCI side reports HCI 1.1,
+   `HCCPARAMS 0x0220fe64`, and the register set in the section above.
 2. Does the wrapper reset need an assert/deassert toggle, or is deassert
    enough after firmware handover? Unchanged; the reference glue deasserts
    before PHY init.
@@ -320,3 +434,11 @@ Debian 13, kernel 6.12.115, 2026-11-27, both wrappers probed:
    a USB2 device uses the USB2 PHY and does not need the SuperSpeed lanes, but
    a Type-C device also needs the orientation/role switch, which is the
    FUSB302's job.
+6. Why did the RenkuOS xHCI time out on Enable Slot when Debian's did not?
+   Answered on 2026-11-28: the first host-init image wrote all 64-bit xHCI
+   registers high word first and the controller raised a `Host System Error` at
+   start. With the original low-then-high order restored, the No-Op succeeds,
+   the dock enumerates and no Enable Slot command fails. The command ring
+   padding, the core/PHY soft resets, the wrapper clocks/reset, the port
+   power-off and the port-PED skip remain in the driver; the padding no longer
+   covers the command ring.
