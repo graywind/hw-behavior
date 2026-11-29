@@ -97,6 +97,19 @@ request encoding; it must preserve the inputs, results and validation rules.
 | Timestamp | none | Monotonic GPU timestamp for profiling and fence diagnostics |
 | Performance counters | optional session and configuration | v0 may return unsupported; `pan_kmod` performance operations are optional |
 
+### BO CPU mappings and their lifetime (v0, implemented at ABI 0.4)
+
+- A BO may be created with a CPU mapping that the driver clones into the
+  calling team, or with the "no CPU map" flag for GPU-only buffers (the
+  panfrost tiler heap is 128 MiB and never touched by the CPU).
+- The driver owns the clone: it is removed when the BO is destroyed, not when
+  userspace drops its last reference. Clients must not `munmap` it themselves.
+  Mesa caches BOs after their last user, so a mapping must outlive ordinary
+  reference drops but still end with the BO; letting userspace unmap on
+  reference drop hands a stale pointer to the next cache reuse.
+- Destroying a BO with in-flight users defers the free until completion, as
+  above; the clone goes with it.
+
 Power, clock, reset and DVFS are driver-owned in v0. Userspace does not set
 them. The driver reports the current clock and power state in the device query
 for diagnostics.
