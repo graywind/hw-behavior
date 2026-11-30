@@ -17,6 +17,10 @@ Related: `mmc-dw-mshc-rk3399.md`, `gpio-rk3399.md`,
 
 ## Controllers and slots
 
+The slot, pin and power values in this section are from the Pinebook/RK3399
+device trees **[GPL]**; the RK3399 TRM and OpenBSD pinctrl are the independent
+register references.
+
 | Slot | Controller | Bus | Card detect | Write protect | Power |
 |---|---|---|---|---|---|
 | microSD | `sdmmc` `0xfe320000` | 4-bit | GPIO0 A7, active low | not wired | `vcc3v0_sd` (GPIO0 A1) |

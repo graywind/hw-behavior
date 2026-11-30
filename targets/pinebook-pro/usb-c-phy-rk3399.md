@@ -91,12 +91,12 @@ below are the byte offsets from `0xff7c0000` **[GPL]**:
 | `CMN_PLLSM1_PLLLOCK` | `0x000d0` | DP PLL lock state | `0x00000064` |
 | `PMA_LANE_CFG` | `0x30000` | lane assignment | `0x00005100` |
 
-The driver writes `0x830` to `PMA_CMN_CTRL1` in `tcphy_cfg_24m()` and then
+The driver writes `0x830` to `PMA_CMN_CTRL1` during the Type-C PHY 24 MHz configuration and then
 polls bit 0 until it sets **[GPL]**. The working value `0x833` is exactly
 `0x830 | CMN_READY`: the dev session's "PMA_CONM_CTRL1" is this register, and
 the ready poll is bit 0.
 
-`PMA_LANE_CFG` = `0x5100` is exactly the driver's `PIN_ASSIGN_D_F` constant,
+`PMA_LANE_CFG` = `0x5100` is exactly the driver's D/F pin-assignment value,
 the lane assignment it writes for the USB3+DP, non-flip case **[GPL]**.
 
 The driver defines `CMN_PLLSM0_PLLLOCK`/`CMN_PLLSM1_PLLLOCK` but does not
@@ -115,7 +115,7 @@ so compare the low bits for state. For the Pinebook Pro's instance
 
 | Offset | Field | Bits | Working value |
 |---|---|---|---|
-| `0xe580` | `typec_conn_dir` (orientation) | bit 0; write enable 16 | `0x000099e0` |
+| `0xe580` | connection-direction (orientation) | bit 0; write enable 16 | `0x000099e0` |
 | `0xe580` | `usb3tousb2_en` | bit 3; write enable 19 | (same register) |
 | `0xe588` | `external_psm` | bit 14; write enable 30 | `0x00007cc8` |
 | `0xe5c0` | `pipe_status` | bit 0 (instance 0); bit 16 (instance 1) | `0x00000000` |
@@ -152,7 +152,7 @@ The Linux sequence, which the working state above results from **[GPL]**:
    `0x8f` (cpll/16 for TCPDCORE, xin24m/1 for TCPDPHY_REF); the framework
    then reports 50 MHz and 24 MHz.
 2. Deassert `uphy-tcphy` (SOFTRST_CON(20) bit 12).
-3. Write the cable orientation to GRF `0xe580` bit 0 (`typec_conn_dir`). On
+3. Write the cable orientation to GRF `0xe580` bit 0 (connection-direction). On
    the reference this is 0 (normal) because no extcon supplies a flip; the
    USB3 lane selection at step 4 follows the same flag.
 4. Write `PMA_CMN_CTRL1 = 0x830` (24 MHz reference, PSM divide by 2), then

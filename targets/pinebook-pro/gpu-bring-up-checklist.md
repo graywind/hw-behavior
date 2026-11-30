@@ -299,3 +299,18 @@ Stop and write or update an ADR when:
 | Regression | llvmpipe and framebuffer desktop work with the driver absent | Fallback or coupling bug |
 | Load | 30 minutes stable; power/thermal recorded | Thermal/DVFS or reset problem |
 | Handover | Clean image; docs and ADR updated; no diagnostics | Not ready to call the path finished |
+
+## Test plan
+
+The phase gates above and the minimal acceptance matrix are the test plan.
+Each gate names its evidence and failure meaning; run them in order and do not
+start the next phase until the previous gate passes.
+
+## Open questions
+
+- Which power/clock sequence does the Pinebook Pro revision require at the
+  first GPU job? The observed Debian state is in `gpu-mali-t860.md`; the
+  board-specific sequence still needs a hardware run.
+- Does the T860 need the same reset quiesce as the T760, and for how long?
+- Are the tiler heap sizes in the current jobs sufficient for the stress gate,
+  or does the heap need explicit reclamation?

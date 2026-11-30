@@ -284,9 +284,9 @@ Both controllers, dock attached, read from the xHCI debugfs
   `rk_dwc3.c` enables the RK3399 clocks (`ref_clk`, `suspend_clk`,
   `bus_clk`, optional clocks), deasserts the `usb3-otg` reset and brings
   up the USB PHY before the DWC3 host.
-- Linux DWC3 host glue **[GPL]**: `dwc3_power_off_all_roothub_ports()`
-  runs before the xHCI is added, and `dwc3_xhci_plat_start()` calls
-  `dwc3_enable_susphy(dwc, true)` in `plat_start`.
+- Linux DWC3 host glue **[GPL]**: the host glue powers off all root-hub
+  ports before the xHCI is added, and its platform start enables the
+  suspend PHY.
 
 ### RenkuOS host init (2026-11-28)
 

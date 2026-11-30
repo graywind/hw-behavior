@@ -308,6 +308,18 @@ about 1.8 GB/s, over the 10-second window.
 | 62 | `L2_SNOOP_FULL` |
 | 63 | `L2_REPLAY_FULL` |
 
+## Test plan
+
+- Program a known counter set, run a fixed workload (clear, triangle, textured
+  quad), and record the raw counts for each block.
+- Repeat with a measured `ACLK_GPU`; compare the `*_ACTIVE` counts with
+  elapsed time rather than a nominal OPP.
+- Verify the block order and counter slots against the tables; a zero count on
+  an active block, or a selector that changes another block's value, is a
+  failure.
+- Keep unnamed counters raw and labelled by slot; do not derive units beyond
+  the measured clock.
+
 ## Notes
 
 - The 64 slot numbers are the Gator name-table indices. Bit `n` of each
