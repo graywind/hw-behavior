@@ -107,7 +107,7 @@ GPU OPP table (`rk3399.dtsi`, opp-table-2) with 825 mV at 200-400 MHz, 875 mV
 at 500 MHz, 925 mV at 600 MHz and 1.1 V at 800 MHz. The 500 MHz seen at probe
 and the 200 MHz seen later are two points on that DVFS curve, not a firmware
 inconsistency. The 600 MHz OPP actually runs at 594 MHz (GPLL / 1); the
-devfreq `cur_freq` reports the nominal 600 MHz, so use `clk_get_rate` when
+devfreq `cur_freq` reports the nominal 600 MHz, so use a clock-rate query when
 timing matters.
 
 A 30-second GPU load (2026-11-27, `glxgears` in an 800x600 window) held the GPU

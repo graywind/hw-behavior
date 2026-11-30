@@ -121,7 +121,7 @@ devfreq min/max and reading the CRU clock tree and `vdd_gpu`):
 | 800 MHz | 800 MHz | CPLL (800 MHz) | /1 | 1100 mV |
 
 The 600 MHz OPP is 1% low on this board: the devfreq `cur_freq` reports the
-nominal 600 MHz, but `clk_get_rate` reports 594 MHz. Do not use the nominal
+nominal 600 MHz, but a clock-rate query reports 594 MHz. Do not use the nominal
 OPP frequency for job timing or clock calibration; read the actual rate.
 
 ### Power

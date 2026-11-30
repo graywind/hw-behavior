@@ -12,7 +12,7 @@ Sources consulted:
   (GPL-2.0): the switch/mux/role APIs and the extcon model. Facts marked
   **[GPL]**.
 - Manjaro/Armbian/megi Type-C patch sets: the `typec-extcon` bridge, the
-  `typec_conn_dir_sel` register handling, the DWC3 reset quirk, HPD and the
+  connection-direction select register handling, the DWC3 reset quirk, HPD and the
   newer typec mux/switch model.
 
 Related: `usb-c-dp-altmode.md` (the DP side), `usb-c-dock.md` (the dock and
@@ -46,12 +46,12 @@ the two problems share a fix.
 |---|---|---|
 | FUSB302 + TCPM | bound, PD working, `orientation` reported | knows `normal`/`reverse` |
 | Type-C class port | `orientation`, roles, partner, alt modes | no switch/mux object |
-| `phy-rockchip-typec` | bound; `tcphy_get_mode`, `tcphy_dp_cfg_lane`, `rockchip_dp_phy_ops` | has the lane/DPLL code, no orientation input |
+| `phy-rockchip-typec` | bound; its mode and DP-lane configuration paths | has the lane/DPLL code, no orientation input |
 | Type-C PHY node | only `dp-port` and `usb3-port` children | no `extcon`, no `mode-switch`/`orientation-switch` |
 | Connector node | roles and PDOs | no `mode-switch`, `orientation-switch`, `altmodes` |
 | DWC3 wrapper | `dr_mode = "host"` | no role switch; no reset-on-role-change path |
 | CDN-DP | `status = "disabled"` | display blocked; extcon-only driver |
-| typec class | `typec_mux_register` etc. present | no provider registered |
+| typec class | Type-C mux registration present | no provider registered |
 
 The PHY's consumers are the USB3 controller (`phy.1`) and the Type-C port
 (graph); the DP half (`phy.0`) has no consumer. The missing provider is the
@@ -68,23 +68,22 @@ sequence is in that document.
 
 ### The interfaces
 
-1. **Orientation switch.** A `typec_switch` provider whose `set` callback
-   receives `TYPEC_ORIENTATION_NORMAL`, `TYPEC_ORIENTATION_REVERSE` or
-   `TYPEC_ORIENTATION_NONE`. It must store the orientation and apply the lane
+1. **Orientation switch.** A Type-C orientation-switch provider whose `set` callback
+   receives the normal, reverse or none orientation. It must store the orientation and apply the lane
    flip to the Type-C PHY before the USB3 link is trained. The connector
    references it with `orientation-switch = <&provider>` **[GPL]**.
-2. **Alt-mode mux.** A `typec_mux` provider whose `set` callback receives the
-   mux state (`TYPEC_STATE_USB`, `TYPEC_STATE_SAFE`, or a DP state with the
+2. **Alt-mode mux.** A Type-C alt-mode mux provider whose `set` callback receives the
+   mux state (USB-only, safe, or a DP state with the
    SVID/mode/VDO). It chooses USB3 lanes versus DP lanes and publishes the lane
    count. The connector references it with `mode-switch = <&provider>`
    **[GPL]**. This is only needed for alternate modes; the USB3 orientation
    problem is solved by the switch alone.
-3. **Role switch.** A `usb_role_switch` lets TCPM change the DWC3 data role.
+3. **Role switch.** A USB role-switch lets TCPM change the DWC3 data role.
    The PBP DWC3 is fixed to `host`; device mode needs `dr_mode = "otg"` and a
    role switch **[GPL]**.
 4. **Legacy alternative.** The downstream model registers all three as one
    `typec-extcon` bridge that also exposes an extcon with `USB`, `USB_HOST`,
-   `DISP_DP` and the SuperSpeed/polarity properties; the PHY, `cdn-dp`, the
+   the DisplayPort cable and the SuperSpeed/polarity properties; the PHY, `cdn-dp`, the
    USB2 PHY and DWC3 consume that extcon instead of typec mux/switch
    **[GPL]**.
 
@@ -116,10 +115,10 @@ Legacy (extcon) shape: a `typec-extcon` node with `compatible =
   USB3 link trains. A replug with the other orientation must update the switch
   and re-latch the PHY.
 - **Program the lane-direction select.** The downstream PHY patch adds a
-  `typec_conn_dir_sel` field (PHY/GRF registers around `0xe580`/`0xe58c`,
-  bits 8..23) and clears it in `tcphy_phy_init()` so the lane direction
+  connection-direction select field (PHY/GRF registers around `0xe580`/`0xe58c`,
+  bits 8..23) and clears it during Type-C PHY initialisation so the lane direction
   follows the flip state **[GPL]**.
-- **Mux only for alternate modes.** `TYPEC_STATE_USB` keeps four USB3 lanes;
+- **Mux only for alternate modes.** The USB-only state keeps four USB3 lanes;
   DP state C/E takes all four for DP; state D keeps two lanes for USB3; SAFE
   leaves no DP. The mux must be updated before the HPD event.
 - **Role changes** may need the USB3 PHY reset quirk; the downstream DWC3 patch
@@ -190,7 +189,7 @@ in `usb-c-dp-altmode.md` then builds on the same switch.
 ## Open questions
 
 1. Exact PHY/GRF registers for the USB3 lane flip, and whether USB3-only
-   support needs the `typec_conn_dir_sel` change or a simpler flip bit.
+   support needs the connection-direction select change or a simpler flip bit.
 2. Whether the DWC3 needs a reset when the orientation changes, or a re-latch
    of the PHY alone is enough.
 3. Whether TCPM's orientation is always reliable on the PBP; the observed

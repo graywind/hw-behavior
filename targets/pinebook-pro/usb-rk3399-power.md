@@ -29,6 +29,10 @@ The board has three USB 5 V rails, all switching the same upstream supply
 | `vcc5v0_otg` | GPIO4 D2 | 154 | active high | yes | USB2 host-port `phy-supply`; board's USB-A VBUS |
 | `vbus_5vout` (Type-C VBUS) | GPIO1 A3 | 35 | active high | no | Type-C VBUS, gated by the FUSB302 |
 
+The rail, GPIO and pinmux assignments above are from the GPL device trees and
+U-Boot GPIO definitions **[GPL]**; the RK3399 TRM and OpenBSD GPIO model are
+the independent register references.
+
 The GPIO line numbers are bank * 32 + group * 8 + index, with groups A-H.
 
 The Type-C port's VBUS is not simply "on": a FUSB302 role controller on I2C

@@ -58,6 +58,10 @@ the driver continues without them; the Bluetooth patch
 
 ## Board wiring
 
+The power-sequence and GPIO assignments in this section are from the GPL
+device tree **[GPL]**; the AP6256 datasheet and schematic are the independent
+references.
+
 The module is powered through a power sequence, not through a `vmmc`
 regulator on the SDIO node. The sequence controls the module's
 `WL_REG_ON`/reset input and the 32 kHz low-power clock:

@@ -135,6 +135,9 @@ actually lives:
 
 ## U-Boot environment defaults
 
+The mainline U-Boot defaults in this section are **[GPL]** facts from the
+defconfig and headers; the observed Debian state above is separate.
+
 The mainline Pinebook Pro defconfig has:
 
 - `BOOT_TARGETS = "mmc1 mmc0 nvme scsi usb pxe dhcp spi"` in

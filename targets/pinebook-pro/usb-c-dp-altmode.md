@@ -130,8 +130,8 @@ data above comes from the partner alt-mode object instead.
    child, so the port has no DP alt mode of its own. TCPM therefore never
    sends Enter Mode, the partner alt mode stays inactive, and the dock falls
    back to its Billboard device.
-2. **No mux/bridge.** `cdn-dp` needs `EXTCON_DISP_DP`, the lane count and the
-   polarity from an extcon; `phy-rockchip-typec` returns `MODE_DFP_USB` when no
+2. **No mux/bridge.** `cdn-dp` needs the DisplayPort cable state, the lane count and the
+   polarity from an extcon; `phy-rockchip-typec` returns the DFP-USB mode when no
    extcon is present. The PBP stack has neither an extcon provider nor a typec
    mux for the DP lanes. Downstream kernels add a typec-to-extcon bridge; the
    upstream direction is a typec mux/switch in the PHY plus an AUX/HPD bridge.
@@ -165,9 +165,9 @@ upstream, and it did not use the Type-C mux/switch/role-switch model:
 - **TCPM itself became an extcon provider.** The patch added an extcon device
   on the FUSB302, parsed two private connector properties (`extcon-cables` and
   `typec-altmodes`), mirrored the data role, cable state and CC polarity into
-  `EXTCON_USB`, `EXTCON_USB_HOST` and the listed cables, and registered the
+  the USB, USB-host and listed cable states, and registered the
   port alt mode manually.
-- **The DisplayPort alt-mode driver emitted `EXTCON_DISP_DP`** (and the
+- **The DisplayPort alt-mode driver emitted the DisplayPort cable state** (and the
   SuperSpeed/polarity properties) from its own state machine.
 - **The Type-C PHY advertised extcon property capabilities.**
 - **The DTS wired `extcon = <&fusb0>` into `cdn_dp` and `tcphy0`**, with the
@@ -204,7 +204,7 @@ never published a root-cause commit, and Strit's own description was that it
 
 ### The real supersession
 
-- **v5.13** added `typec_port_register_altmodes()` (`7b458a4c5d73`) and TCPM
+- **v5.13** added the port alt-mode registration interface (`7b458a4c5d73`) and TCPM
   support for the standard `altmodes` child (`55d8b34772e0`), replacing the
   private `typec-altmodes` property with a real binding.
 - **v5.15** made `data-role = "dual"` the PBP default (`d34a2131ab59`),
@@ -223,18 +223,18 @@ never published a root-cause commit, and Strit's own description was that it
 
 ### Lessons for a 6.12 backport
 
-Do not port the 5.7 TCPM hack. Its hooks (`tcpm_fw_get_caps_late`,
+Do not port the 5.7 TCPM hack. Its hooks (the late capability hook,
 TCPM-owned extcon, private `typec-altmodes` parser) no longer exist in a
-usable form, and modern TCPM drives mux/switch/role-switch through
-`tcpm_mux_set()`. Port the bridge model instead, and expect:
+usable form, and modern TCPM drives mux/switch/role-switch through its mux programming
+path. Port the bridge model instead, and expect:
 
-- `typec_mux_register()`/`typec_switch_register()` descriptor APIs and a
-  `void` platform remove (since 6.11);
+- the Type-C mux/switch registration interfaces and a `void` platform
+  remove (since 6.11);
 - the standard `altmodes` node, not `typec-altmodes`;
 - a separate HPD relay or the newer `displayport` phandle plus `.hpd_notify`;
 - the FUSB302 `usb-role-switch` fwnode trap: Armbian removed it in PR #9245
   because it broke PD negotiation and alt mode on 6.18/6.19;
-- the PHY `typec_conn_dir_sel` orientation fix;
+- the PHY connection-direction select orientation fix;
 - TCPM workarounds for duplicate alt-mode registration and PD capability
   re-registration;
 - `rockchip/dptx.bin`, `CONFIG_TYPEC_EXTCON` and the DTS wiring listed above.
@@ -350,7 +350,7 @@ extcon provider:
 - **Consumers:** a typec switch (orientation), a typec mux (alt mode) and a
   USB role switch. TCPM calls them; the bridge caches role, orientation, mux
   state and the active alt mode.
-- **Provider:** an extcon with `DISP_DP`, `USB`, `USB_HOST` and the charger
+- **Provider:** an extcon with DisplayPort, USB, USB-host and charger cable states
   cables, advertising the SuperSpeed (`USB_SS`) and Type-C polarity properties.
 
 On every change it re-syncs: no orientation means disconnected; polarity is
@@ -362,11 +362,11 @@ normal or reverse; a DP alt mode with SVID `0xff01` maps as follows:
 | D | on | 1 | DP with 2 lanes plus USB3 |
 | SAFE or USB | off | 1 | no DP, USB3 only |
 
-The PHY reads `EXTCON_USB`/`EXTCON_DISP_DP` and the properties at
-`power_on()` to choose UFP-USB, DFP-DP, or DFP-DP plus DFP-USB, and to set the
+The PHY reads the USB and DisplayPort cable states and the properties at
+PHY power-on to choose UFP-USB, DFP-DP, or DFP-DP plus DFP-USB, and to set the
 lane-flip bit. `cdn-dp` reads the same extcon for lanes and polarity and
-registers a `DISP_DP` notifier. Megi's newer model replaces this with a typec
-mux/switch in the PHY and `phy_set_bus_width()` for the lane count.
+registers a DisplayPort notifier. Megi's newer model replaces this with a typec
+mux/switch in the PHY and PHY lane-width programming for the lane count.
 
 ### HPD
 
@@ -376,8 +376,8 @@ reach `cdn-dp` for two reasons: the DRM connector's fwnode is the `cdn_dp`
 node, not the USB-C connector, so the OOB event cannot match it; and
 `cdn-dp`'s bridge functions have no `.hpd_notify`, so the event would be
 dropped anyway. Armbian adds a relay in the displayport driver that walks up
-from the alt mode to the FUSB302's `extcon` phandle, sets the `DISP_DP` cable
-and calls `extcon_sync()`. `cdn-dp` never reads the HPD property — the sync
+from the alt mode to the FUSB302's `extcon` phandle, sets the DisplayPort cable
+and performs the extcon sync. `cdn-dp` never reads the HPD property — the sync
 is what schedules its event work. Megi's newer model fixes the two root
 causes instead: the connector's `displayport` phandle and a real
 `.hpd_notify`, with the mux updated before the event.
@@ -398,9 +398,9 @@ receptacle bit; a naive cross-AND mis-handles real docks.
 - `rockchip,grf`, the `grf` clock, and `rockchip/dptx.bin` (a 64-second
   firmware wait and a 5-second DPCD timeout).
 - On enable: PHY power-on, the GRF HPD-select write, the firmware mailbox HPD
-  read, the polarity and lane properties, then `set_host_cap(lanes, flip)`.
+  read, the polarity and lane properties, then programs the host lane count and flip.
 - The newer model makes the extcon optional: lanes come from
-  `phy_get_bus_width()`, flip is false, and the PHY's mux/switch handles the
+  the PHY lane-width query, flip is false, and the PHY's mux/switch handles the
   rest.
 
 ### Why `dr_mode = "otg"` matters
@@ -418,7 +418,7 @@ implements.
 | Mechanism | dedicated bridge | same bridge | TCPM itself as extcon | PHY mux/switch |
 | Alt modes | connector child | connector child | `typec-altmodes` array | connector child |
 | HPD | extcon relay | none (controller HPD only) | configure/exit only | `.hpd_notify` |
-| Lanes | `USB_SS` property | same | pin assignment | `phy_set_bus_width` |
+| Lanes | `USB_SS` property | same | pin assignment | PHY lane-width |
 | Orientation | switch → extcon | same | CC2 polarity | PHY switch |
 | Role | dwc3 otg + extcon | same, plus fusb302 phandle | not wired | otg/host per board |
 | PBP DT in branch | yes | yes | yes (`&cdn_dp`) | topic branch alone: no |
@@ -442,7 +442,7 @@ A clean-room implementation needs, in order:
    USB3, SAFE/USB = no DP; polarity normal/reverse from the cable.
 4. **Deliver HPD.** Prefer the connector `displayport` phandle plus a real
    `.hpd_notify`, updating the mux before the event. If using extcon, declare
-   `EXTCON_PROP_DISP_HPD` on the provider and treat the `extcon_sync()` as the
+   the HPD property on the provider and treat the extcon sync as the
    kick — `cdn-dp` does not read the property.
 5. **Respect the receptacle bit** when matching pin assignments and reject
    plug-to-plug connections.
@@ -478,7 +478,7 @@ A clean-room implementation needs, in order:
 
 The Debian kernel exposes no dynamic-debug callsites for `tcpm`, `fusb302` or
 `typec_displayport` (only the `typec` class has some), so the trace was taken
-with the function tracer plus a kprobe on `tcpm_queue_vdm` to read the 32-bit
+with the function tracer plus a kprobe on the TCPM VDM queue path to read the 32-bit
 VDM header TCPM queues.
 
 A detach/replug produced (detach at t=2106.9, attach at 2112.6, a second
@@ -494,12 +494,10 @@ renegotiation at 2114.1). The VDM headers TCPM sent decode as:
 The low half `0xa0xx` is the standard structured-VDM header (SVID-valid bit,
 version 1, command in bits 4:0). The sequence is TCPM running its normal
 partner discovery: identity, SVIDs, then a mode query for each SVID the dock
-advertises. The function trace adds `tcpm_typec_connect`, `tcpm_mux_set` and
-`tcpm_unregister_altmodes` around the attach, and `tcpm_pd_receive` /
-`tcpm_pd_rx_handler` for every message.
+advertises. The trace shows the connect, mux and alt-mode-unregister paths around
+the attach, and the PD receive path for every message.
 
-There is **no** Enter Mode VDM (command 4), and no `tcpm_altmode_enter`,
-`typec_altmode_enter` or `dp_altmode_*` call. The dock advertises DP alt mode
+There is **no** Enter Mode VDM (command 4) and no alt-mode enter call. The dock advertises DP alt mode
 and TCPM discovers it — the partner alt mode object exists with SVID `0xff01`,
 mode 1, VDO `0x0c05` — but the port has no DP alt mode of its own, so TCPM
 cannot select it, `active` stays `no`, and the dock falls back to its Billboard

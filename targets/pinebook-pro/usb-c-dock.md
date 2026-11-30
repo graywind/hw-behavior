@@ -171,9 +171,9 @@ it did:
    dock falls back to its USB Billboard device (Fresco Logic `1d5c:7102`). This
    alone explains the Billboard and the dead HDMI/VGA.
 2. **No extcon bridge.** Mainline `cdn-dp` requires, per port, an extcon
-   (indexed `extcon` phandle) and a PHY, and it consumes `EXTCON_DISP_DP`, the
-   lane count (2 or 4, from `EXTCON_PROP_USB_SS`) and the Type-C polarity
-   (`EXTCON_PROP_USB_TYPEC_POLARITY`). The Pinebook Pro stack is FUSB302 +
+   (indexed `extcon` phandle) and a PHY, and it consumes the DisplayPort cable state, the
+   lane count (2 or 4, from the SuperSpeed property) and the Type-C
+   polarity property. The Pinebook Pro stack is FUSB302 +
    TCPM, which neither provides an extcon nor registers a typec mux for the DP
    lanes. This is exactly why the node is disabled: the 2020 enable produced
    `missing extcon or phy` / `-EINVAL` and broke all DRM component binding, so
@@ -185,7 +185,7 @@ it did:
    Type-C DP publishes HPD through the DRM AUX bridge, which `cdn-dp` does not
    consume, so a downstream HPD relay is part of every working patch set.
 4. **PHY stays in USB mode.** Without an extcon, `phy-rockchip-typec` returns
-   `MODE_DFP_USB`; the DP PHY (`phy-ff7c0000.phy.0`) has no consumer and the
+   the DFP-USB mode; the DP PHY (`phy-ff7c0000.phy.0`) has no consumer and the
    SuperSpeed lanes are never switched to the DP converter.
 
 The firmware is not a blocker: `rockchip/dptx.bin` is installed (Debian's
@@ -239,7 +239,7 @@ Order matters: the display cannot come up before the role/alt-mode stack.
 3. **Mux/bridge.** Something must translate the negotiated alt mode into the
    Type-C PHY's DP lane selection (lane count, orientation) and into the DP
    controller's plug/source events. Downstream kernels add a typec-to-extcon
-   bridge and feed `EXTCON_DISP_DP`, lane count and polarity to `cdn-dp` and
+   bridge and feed the DisplayPort cable state, lane count and polarity to `cdn-dp` and
    `phy-rockchip-typec`; the upstream direction is a typec mux/switch in the
    PHY plus an AUX/HPD bridge.
 4. **CDN DP controller and HPD.** Enable `dp@fec00000`, drive it from a VOP —

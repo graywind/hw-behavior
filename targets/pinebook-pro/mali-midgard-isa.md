@@ -151,6 +151,17 @@ the kernel only maps and passes the buffers.
   Bifrost uses a different, wider encoding and a firmware-driven command
   stream.
 
+## Test plan
+
+- Compile a known shader with Mesa, decode the emitted bundle stream with the
+  disassembler, and compare the control words and instruction sequence against
+  the job that was submitted.
+- Run a clear-only job and confirm a valid vertex/tiler job and a fragment job;
+  the polygon list and heap must be mapped in the GPU address space.
+- Confirm with the performance counters that the tiler and shader blocks are
+  active (`TI_TRIANGLES`, `TI_ACTIVE`, `FRAG_ACTIVE`, `FRAG_THREADS`).
+- A wrong decode shows as a job fault, no output, or counters stuck at zero.
+
 ## Verification notes
 
 - Mesa's disassembler can decode a bundle stream produced by the compiler;

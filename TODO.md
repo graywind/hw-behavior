@@ -109,6 +109,8 @@ the document can describe the same hardware without reproducing those branches' 
   video conversion.
 - `cru-clocks.md` — the clock tree entries display, MMC and USB need: which gates exist, what
   drives what, and which are left running by the firmware.
+- `graphics-driver.md` — the framebuffer/accelerant handover from the firmware,
+  mode and timing, framebuffer memory, cursor/2D, DPMS and brightness.
 
 ### 5. Board plumbing
 
@@ -156,6 +158,52 @@ Mesa (MIT), which can be ported.
 - `gpu-bring-up-checklist.md` — the phase gates from identity/power through the first job,
   Mesa, `BGLView`, stress and handover. The interface contract is in
   `decisions/0008-gpu-kernel-interface.md`.
+
+### 8. Raspberry Pi 5 (BCM2712 + RP1)
+
+Documents for the second ARM64 target, relative to `targets/raspberry-pi-5/`.
+They combine the 2026-11-29 read-only capture with the public RP1 datasheet,
+the CYW43455 datasheet, the SD Host Controller specification, Mesa (MIT), the
+BSD/ISC trees and Raspberry Pi's public boot documentation. All subsystem
+documents now include implementation-level sequences, register/descriptor
+maps and error handling where the sources allow; remaining items are
+explicitly marked `bench` measurements or project decisions. `sources.md` records the
+licence and provenance of every source.
+
+- `sources.md` — source hierarchy, licences, GPL-facts boundary and the
+  per-document source map.
+- `validation.md` — safe Tier 1 (driver-mediated) and Tier 2 (PM-guarded
+  V3D/HDMI) validation record, the UEFI shell capture, and the remaining
+  bench checks.
+- `platform-overview.md` — block windows, PCIe topology, RP1 BARs, interrupt
+  map, boot chain, clocks, power and thermal, and the observed V3D and SDIO
+  identities.
+- `boot-chain.md` — EEPROM bootloader, `config.txt`, kernel/DT/initramfs
+  selection, the `chosen` handover, and what a RenkuOS arm64 image must
+  provide in place of the Raspberry Pi kernel.
+- `firmware-view.md` — live device-tree and firmware capture: firmware and
+  bootloader identity, `chosen` framebuffer, memory ranges, GIC/timer/PSCI,
+  PCIe windows, the power negotiation, and the UEFI ACPI/EFI-memory/live-DTB
+  capture.
+- `rp1-pcie.md` — RP1 enumeration, BAR0/BAR1/BAR2, MSI-X, reset and RP1
+  firmware start. This gates every other RP1 document.
+- `rp1-ethernet.md` — RP1 GEM (`macb`), RGMII-ID to the BCM54213PE, MDIO,
+  PHY reset and observed clocks; queue model still open.
+- `rp1-usb-xhci.md` — the two DWC3 controllers presenting xHCI, USB2 and
+  USB3 root hubs; per-port mapping and power still open.
+- `rp1-gpio-pinctrl.md` — RP1 GPIO banks, pin mux and the header pin map.
+- `rp1-i2c-spi-uart.md` — RP1 I2C, SPI and PL011 UART blocks and their pin
+  groups.
+- `bcm2712-v3d-gpu.md` — V3D 7.1 hub/core/SM windows, power domain and
+  IOMMU; job submission and the register map are still open.
+- `bcm2712-display-hdmi.md` — HVS, pixel valves, HDMI0/1, DDC and HPD.
+- `bcm2712-sd-sdio.md` — the SDHCI SD slot and the SDIO host for the
+  CYW43455.
+- `wifi-cyw43455.md` — SDIO firmware download, NVRAM, WL_ON/BT_ON and the
+  Bluetooth UART.
+- `bcm2712-usb-dwc2.md` — the SoC DWC2 controller in host mode.
+- `bcm2712-clocks-power.md` — firmware mailbox clocks, power domains, AVS,
+  thermal, watchdog and `vc_mem`.
 
 ## How a document moves to done
 

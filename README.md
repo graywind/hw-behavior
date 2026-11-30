@@ -10,6 +10,8 @@ the OS. `REQUIREMENTS.md` is the process; `TEMPLATE.md` is the document shape.
 
 - `REQUIREMENTS.md`, `TEMPLATE.md`, `TODO.md` — repo-wide process and index.
 - `targets/<target>/<subsystem>.md` — the documents for one board or target.
+- `targets/<target>/sources.md` — that target's source hierarchy, licences and
+  GPL-facts boundary.
 - `common/` — a document shared by more than one target, created only when a
   second target actually reuses one. Until then a document lives with its
   target.
@@ -30,6 +32,7 @@ Current targets:
 | Target | Directory | SoC |
 |---|---|---|
 | Pinebook Pro | `targets/pinebook-pro/` | RK3399 |
+| Raspberry Pi 5 | `targets/raspberry-pi-5/` | BCM2712 + RP1 |
 
 ## Adding a target
 

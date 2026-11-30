@@ -9,10 +9,13 @@ Sources consulted:
   `vesa_info.h`, `frame_buffer_console.h`; `AccelerantHWInterface.cpp`.
   These are the OS's own code and interfaces.
 - `vop-rk3399.md`, `edp-rk3399.md`, `cru-clocks.md` in this repository.
-- Pinebook Pro device tree: panel, backlight, eDP and VOP nodes.
+- Pinebook Pro device tree (GPL-2.0): panel, backlight, eDP and VOP nodes.
 
 Related: `vop-rk3399.md`, `edp-rk3399.md`, `cru-clocks.md`,
 [`decisions/0001-accelerant-model-and-hardware-3d.md`](../../decisions/0001-accelerant-model-and-hardware-3d.md).
+
+Device-tree-derived panel, timing and backlight values are **[GPL]**; the
+panel datasheet and the observed mode are the independent references.
 
 ## What exists today
 
